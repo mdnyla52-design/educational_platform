@@ -1461,44 +1461,295 @@ function removeLecturePart(partId) {
     if(el) el.remove();
 }
 
-function addQuestionToPart(btnElement) {
-    const container = btnElement.previousElementSibling; 
-    const qId = 'q-' + Date.now() + '-' + Math.random().toString(36).substr(2,5);
-    
-    const questionDiv = document.createElement('div');
-    questionDiv.className = "question-block bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3 animate-fade-in";
-    
-    // تم التعديل: الخيارات رقم 1 و 2 إجبارية فقط، و 3 و 4 اختيارية لتوفير المرونة!
-    questionDiv.innerHTML = `
-        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-            <span class="text-[11px] text-emerald-400 font-bold flex items-center gap-1">
-                <i class="fa-solid fa-circle-question"></i> إعداد السؤال
+// ==========================================
+// منشئ الأسئلة الموحّد (يُستخدم في الإنشاء وفي التعديل)
+// يدعم: قطعة قراءة متحررة + نص السؤال + خيارات (2-6) أو سؤال مقالي
+// ==========================================
+const OPTION_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+const MAX_OPTIONS = 6;
+
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function createQuestionBlock(q = {}) {
+    const block = document.createElement('div');
+    block.className = 'question-block bg-slate-800 rounded-xl border border-slate-700 overflow-hidden animate-fade-in';
+    block.dataset.qid = q.id || '';
+    block.dataset.uid = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    block.dataset.origOpts = (q.options || []).map(o => o.id).filter(Boolean).join(',');
+
+    block.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 border-b border-slate-700">
+            <span class="text-[11px] text-emerald-400 font-black flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-question"></i> السؤال <span class="q-number">1</span>
             </span>
-            <button type="button" onclick="this.closest('.question-block').remove()" class="text-red-400 hover:text-red-300 text-[10px] flex items-center gap-1 bg-red-500/10 px-2 py-1 rounded-lg">
-                <i class="fa-solid fa-trash"></i> حذف السؤال
+            <div class="flex items-center gap-2">
+                <div class="inline-flex rounded-lg overflow-hidden border border-slate-600 text-[10px] font-bold">
+                    <button type="button" data-qtype="mcq" onclick="setQuestionType(this.closest('.question-block'),'mcq')" class="q-type-btn px-2.5 py-1 transition-all"><i class="fa-solid fa-list-ul ml-1"></i>اختيار من متعدد</button>
+                    <button type="button" data-qtype="essay" onclick="setQuestionType(this.closest('.question-block'),'essay')" class="q-type-btn px-2.5 py-1 transition-all"><i class="fa-solid fa-pen ml-1"></i>مقالي</button>
+                </div>
+                <button type="button" onclick="removeQuestionBlock(this)" class="text-red-400 hover:text-white hover:bg-red-600 text-[10px] font-bold flex items-center gap-1 bg-red-500/10 px-2 py-1 rounded-lg border border-red-500/20 transition-all">
+                    <i class="fa-solid fa-trash"></i> حذف
+                </button>
+            </div>
+        </div>
+
+        <div class="p-3 space-y-3">
+            <!-- القراءة المتحررة -->
+            <div class="q-passage-wrap hidden space-y-1.5 bg-sky-500/5 border border-sky-500/25 rounded-lg p-2.5">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <label class="text-[11px] font-black text-sky-300 flex items-center gap-1.5"><i class="fa-solid fa-book-open"></i> نص القراءة المتحررة (القطعة)</label>
+                    <div class="flex gap-1.5">
+                        <button type="button" onclick="copyPreviousPassage(this)" class="text-[10px] font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 px-2 py-1 rounded-lg transition-all"><i class="fa-solid fa-copy ml-1"></i>نسخ قطعة السؤال السابق</button>
+                        <button type="button" onclick="togglePassage(this, false)" class="text-[10px] font-bold text-slate-300 bg-slate-700/60 hover:bg-slate-700 px-2 py-1 rounded-lg transition-all"><i class="fa-solid fa-xmark ml-1"></i>إزالة القطعة</button>
+                    </div>
+                </div>
+                <textarea class="q-passage w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs leading-7 text-white placeholder-slate-500 focus:border-sky-500 outline-none resize-y" rows="6" placeholder="الصق أو اكتب نص القطعة هنا (سيظهر للطالب فوق السؤال)..."></textarea>
+            </div>
+            <button type="button" onclick="togglePassage(this, true)" class="q-passage-add text-[11px] font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-dashed border-sky-500/30 px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5">
+                <i class="fa-solid fa-book-open"></i> إضافة نص قراءة متحررة لهذا السؤال
             </button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <div class="sm:col-span-3 space-y-1">
-                <label class="text-[10px] font-bold text-slate-400 block">نص السؤال</label>
-                <input type="text" class="q-text w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:border-emerald-500 outline-none" placeholder="اكتب سؤالك هنا..." required>
+
+            <!-- نص السؤال والدرجة -->
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <div class="sm:col-span-3 space-y-1">
+                    <label class="text-[10px] font-bold text-slate-400 block">نص السؤال</label>
+                    <textarea class="q-text w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs leading-6 text-white placeholder-slate-500 focus:border-emerald-500 outline-none resize-y" rows="2" placeholder="اكتب سؤالك هنا..."></textarea>
+                </div>
+                <div class="sm:col-span-1 space-y-1">
+                    <label class="text-[10px] font-bold text-slate-400 block">درجة السؤال</label>
+                    <input type="number" class="q-points w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:border-emerald-500 outline-none" value="1" min="1">
+                </div>
             </div>
-            <div class="sm:col-span-1 space-y-1">
-                <label class="text-[10px] font-bold text-slate-400 block">درجة السؤال</label>
-                <input type="number" class="q-points w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:border-emerald-500 outline-none" placeholder="النقاط" value="1" min="1" required>
+
+            <!-- الإجابات (اختيار من متعدد) -->
+            <div class="q-options-wrap space-y-2">
+                <span class="text-[10px] text-amber-300 font-bold block bg-amber-500/10 px-2 py-1 rounded w-fit">حدد الإجابة الصحيحة بالضغط على الدائرة (خياران على الأقل - حتى ${MAX_OPTIONS} خيارات)</span>
+                <div class="q-options space-y-1.5"></div>
+                <button type="button" onclick="addOptionRow(this.closest('.question-block'))" class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1">
+                    <i class="fa-solid fa-plus"></i> إضافة خيار
+                </button>
             </div>
-        </div>
-        <div class="space-y-2 mt-2">
-            <span class="text-[10px] text-amber-300 font-bold block bg-amber-500/10 px-2 py-1 rounded w-fit">حدد الإجابة الصحيحة عبر النقر على الدائرة: (يكفي إضافة خيارين فقط)</span>
-            ${[1, 2, 3, 4].map(i => `
-            <div class="flex items-center gap-2 opt-row bg-slate-900/50 p-1.5 rounded-lg border border-slate-700/50 hover:border-emerald-500/50 transition-colors">
-                <input type="radio" name="correct_${qId}" class="opt-correct w-4 h-4 text-emerald-500 bg-slate-900 border-slate-700 focus:ring-emerald-500 cursor-pointer" ${i === 1 ? 'checked' : ''}>
-                <input type="text" class="opt-text w-full px-3 py-1.5 bg-transparent text-[11px] text-white placeholder-slate-500 outline-none" placeholder="الخيار رقم ${i} ${i > 2 ? '(اختياري)' : ''}" ${i <= 2 ? 'required' : ''}>
+
+            <!-- ملاحظة السؤال المقالي -->
+            <div class="q-essay-note hidden text-[11px] font-bold text-slate-300 bg-slate-900/70 border border-slate-700 rounded-lg px-3 py-2.5">
+                <i class="fa-solid fa-circle-info text-sky-400 ml-1"></i> سؤال مقالي: سيكتب الطالب إجابته نصياً ويتم تصحيحه يدوياً.
             </div>
-            `).join('')}
         </div>
     `;
-    container.appendChild(questionDiv);
+
+    block.querySelector('.q-text').value = q.text || '';
+    block.querySelector('.q-points').value = q.points || 1;
+    if (q.passage) {
+        block.querySelector('.q-passage').value = q.passage;
+        block.querySelector('.q-passage-wrap').classList.remove('hidden');
+        block.querySelector('.q-passage-add').classList.add('hidden');
+    }
+
+    const opts = (q.options && q.options.length) ? q.options : [{}, {}, {}, {}];
+    opts.forEach(o => addOptionRow(block, o));
+    setQuestionType(block, q.type === 'essay' ? 'essay' : 'mcq');
+    return block;
+}
+
+function setQuestionType(block, type) {
+    block.dataset.qtype = type;
+    block.querySelectorAll('.q-type-btn').forEach(btn => {
+        const active = btn.dataset.qtype === type;
+        btn.classList.toggle('bg-emerald-600', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-slate-900', !active);
+        btn.classList.toggle('text-slate-400', !active);
+    });
+    block.querySelector('.q-options-wrap').classList.toggle('hidden', type === 'essay');
+    block.querySelector('.q-essay-note').classList.toggle('hidden', type !== 'essay');
+}
+
+function togglePassage(btn, show) {
+    const block = btn.closest('.question-block');
+    block.querySelector('.q-passage-wrap').classList.toggle('hidden', !show);
+    block.querySelector('.q-passage-add').classList.toggle('hidden', show);
+    if (!show) block.querySelector('.q-passage').value = '';
+    else block.querySelector('.q-passage').focus();
+}
+
+function copyPreviousPassage(btn) {
+    const block = btn.closest('.question-block');
+    let prev = block.previousElementSibling;
+    while (prev && !prev.classList.contains('question-block')) prev = prev.previousElementSibling;
+    const txt = prev ? prev.querySelector('.q-passage').value.trim() : '';
+    if (!txt) { showNotification('لا توجد قطعة في السؤال السابق لنسخها', 'info'); return; }
+    block.querySelector('.q-passage').value = txt;
+}
+
+function addOptionRow(block, opt = {}) {
+    const list = block.querySelector('.q-options');
+    if (list.querySelectorAll('.opt-row').length >= MAX_OPTIONS) {
+        showNotification(`الحد الأقصى ${MAX_OPTIONS} خيارات للسؤال`, 'info');
+        return;
+    }
+    const row = document.createElement('div');
+    row.className = 'opt-row flex items-center gap-2 bg-slate-900/60 p-1.5 rounded-lg border border-slate-700/60 hover:border-emerald-500/50 transition-colors';
+    row.dataset.optId = opt.id || '';
+    row.innerHTML = `
+        <label class="flex items-center gap-1.5 cursor-pointer shrink-0" title="حدد كإجابة صحيحة">
+            <input type="radio" name="correct_${block.dataset.uid}" class="opt-correct w-4 h-4 accent-emerald-500 cursor-pointer">
+            <span class="opt-letter w-5 h-5 rounded-md bg-slate-700 text-slate-200 text-[10px] font-black flex items-center justify-center"></span>
+        </label>
+        <input type="text" class="opt-text flex-1 min-w-0 px-2 py-1.5 bg-transparent text-xs text-white placeholder-slate-500 outline-none">
+        <button type="button" onclick="removeOptionRow(this)" class="text-slate-500 hover:text-red-400 text-xs px-1.5" title="حذف الخيار"><i class="fa-solid fa-xmark"></i></button>
+    `;
+    row.querySelector('.opt-text').value = opt.text || '';
+    row.querySelector('.opt-correct').checked = !!opt.correct;
+    list.appendChild(row);
+    refreshOptionLetters(block);
+}
+
+function removeOptionRow(btn) {
+    const block = btn.closest('.question-block');
+    if (block.querySelectorAll('.opt-row').length <= 2) {
+        showNotification('لازم يبقى في خيارين على الأقل', 'info');
+        return;
+    }
+    btn.closest('.opt-row').remove();
+    refreshOptionLetters(block);
+}
+
+function refreshOptionLetters(block) {
+    block.querySelectorAll('.opt-row').forEach((row, i) => {
+        row.querySelector('.opt-letter').textContent = OPTION_LETTERS[i] || (i + 1);
+        row.querySelector('.opt-text').placeholder = `الخيار ${OPTION_LETTERS[i] || (i + 1)}` + (i > 1 ? ' (اختياري)' : '');
+    });
+}
+
+function renumberQuestions(container) {
+    container.querySelectorAll('.question-block').forEach((b, i) => {
+        b.querySelector('.q-number').textContent = i + 1;
+    });
+}
+
+function addQuestionToContainer(container, q = {}) {
+    const block = createQuestionBlock(q);
+    container.appendChild(block);
+    renumberQuestions(container);
+    return block;
+}
+
+// تُستدعى من زر "إضافة سؤال" في نموذج رفع الكورس (الحاوية هي العنصر السابق للزر)
+function addQuestionToPart(btnElement) {
+    addQuestionToContainer(btnElement.previousElementSibling);
+}
+
+async function removeQuestionBlock(btn) {
+    const block = btn.closest('.question-block');
+    const container = block.parentElement;
+    if (block.dataset.qid) {
+        const r = await Swal.fire({
+            title: 'حذف السؤال؟',
+            text: 'سيتم حذفه نهائياً من الامتحان عند الضغط على زر حفظ الامتحان.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'نعم، احذف',
+            cancelButtonText: 'إلغاء',
+            didOpen: () => { Swal.getContainer().style.zIndex = 999999; }
+        });
+        if (!r.isConfirmed) return;
+    }
+    block.remove();
+    renumberQuestions(container);
+}
+
+function readQuestionBlock(block) {
+    const type = block.dataset.qtype === 'essay' ? 'essay' : 'mcq';
+    return {
+        id: block.dataset.qid || '',
+        type,
+        passage: block.querySelector('.q-passage').value.trim(),
+        text: block.querySelector('.q-text').value.trim(),
+        points: Math.max(1, parseInt(block.querySelector('.q-points').value) || 1),
+        options: [...block.querySelectorAll('.opt-row')].map(r => ({
+            id: r.dataset.optId || '',
+            text: r.querySelector('.opt-text').value.trim(),
+            correct: r.querySelector('.opt-correct').checked
+        }))
+    };
+}
+
+// يرجع نص الخطأ أو null لو كل شيء سليم (يُستدعى قبل أي كتابة في القاعدة)
+function validateQuestionBlocks(container) {
+    const blocks = [...container.querySelectorAll('.question-block')];
+    for (let i = 0; i < blocks.length; i++) {
+        const q = readQuestionBlock(blocks[i]);
+        const n = i + 1;
+        if (!q.text) return `السؤال ${n}: نص السؤال مطلوب`;
+        if (q.type === 'mcq') {
+            const filled = q.options.filter(o => o.text);
+            if (filled.length < 2) return `السؤال ${n}: أضف خيارين على الأقل`;
+            if (!filled.some(o => o.correct)) return `السؤال ${n}: حدد الإجابة الصحيحة`;
+        }
+    }
+    return null;
+}
+
+// حفظ أسئلة الحاوية (إضافة الجديد + تعديل الموجود + حذف الخيارات المحذوفة)
+async function persistQuestionBlocks(examId, container) {
+    const blocks = [...container.querySelectorAll('.question-block')];
+    const stamp = Date.now();
+
+    for (let i = 0; i < blocks.length; i++) {
+        const q = readQuestionBlock(blocks[i]);
+        const fields = {
+            question_text: q.text,
+            points: q.points,
+            passage: q.passage || null,
+            question_type: q.type
+        };
+
+        let qid = q.id;
+        if (qid) {
+            const { error } = await _supabase.from('questions').update(fields).eq('id', qid);
+            if (error) throw error;
+        } else {
+            const { data, error } = await _supabase.from('questions')
+                .insert({ ...fields, exam_id: examId, created_at: new Date(stamp + i).toISOString() })
+                .select().single();
+            if (error) throw error;
+            qid = data.id;
+        }
+
+        const origIds = (blocks[i].dataset.origOpts || '').split(',').filter(Boolean);
+
+        if (q.type === 'essay') {
+            if (origIds.length) {
+                const { error } = await _supabase.from('options').delete().in('id', origIds);
+                if (error) throw error;
+            }
+            continue;
+        }
+
+        const keepIds = q.options.filter(o => o.id && o.text).map(o => o.id);
+        const removeIds = origIds.filter(id => !keepIds.includes(id));
+        if (removeIds.length) {
+            const { error } = await _supabase.from('options').delete().in('id', removeIds);
+            if (error) throw error;
+        }
+
+        const toInsert = [];
+        for (const o of q.options) {
+            if (!o.text) continue;
+            if (o.id) {
+                const { error } = await _supabase.from('options').update({ option_text: o.text, is_correct: o.correct }).eq('id', o.id);
+                if (error) throw error;
+            } else {
+                toInsert.push({ question_id: qid, option_text: o.text, is_correct: o.correct });
+            }
+        }
+        if (toInsert.length) {
+            const { error } = await _supabase.from('options').insert(toInsert);
+            if (error) throw error;
+        }
+    }
 }
 
 async function handleCourseUpload(e) {
@@ -1508,6 +1759,19 @@ async function handleCourseUpload(e) {
     submitBtn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> جاري رفع الملفات ونشر الكورس بالكامل...`;
 
     try {
+        // تحقق مسبق من كل الامتحانات والأسئلة قبل إنشاء أي شيء في القاعدة
+        const _partEls = document.querySelectorAll('#lecture-parts-container > div.bg-slate-800\\/90');
+        for (let pi = 0; pi < _partEls.length; pi++) {
+            const pe = _partEls[pi];
+            const qc = pe.querySelector('.questions-container');
+            const hasQ = qc.querySelectorAll('.question-block').length > 0;
+            if (hasQ && !pe.querySelector('.part-exam-title').value.trim()) {
+                throw new Error(`الجزء ${pi + 1}: اكتب عنوان الامتحان أولاً`);
+            }
+            const vErr = validateQuestionBlocks(qc);
+            if (vErr) throw new Error(`الجزء ${pi + 1} - ${vErr}`);
+        }
+
         const title = document.getElementById('titleInput').value.trim();
         const description = document.getElementById('descInput').value.trim();
         const price = parseFloat(document.getElementById('priceInput').value);
@@ -1576,49 +1840,12 @@ async function handleCourseUpload(e) {
                     .select()
                     .single();
 
-                if (!examErr && examData) {
+                if (examErr) throw examErr;
+                if (examData) {
                     prereqExamId = examData.id;
 
-                    // رفع الأسئلة الخاصة بهذا الامتحان
-                    const questionBlocks = el.querySelectorAll('.question-block');
-                    for (let qBlock of questionBlocks) {
-                        const qText = qBlock.querySelector('.q-text').value.trim();
-                        const qPoints = parseInt(qBlock.querySelector('.q-points').value) || 1;
-
-                        if (qText) {
-                            const { data: qData, error: qErr } = await _supabase
-                                .from('questions')
-                                .insert({
-                                    exam_id: prereqExamId,
-                                    question_text: qText,
-                                    points: qPoints,
-                                    created_at: new Date().toISOString()
-                                })
-                                .select()
-                                .single();
-
-                            if (qData && !qErr) {
-                                // رفع خيارات الإجابة للسؤال الحالي
-                                const optRows = qBlock.querySelectorAll('.opt-row');
-                                const optionsToInsert = [];
-                                optRows.forEach(row => {
-                                    const optText = row.querySelector('.opt-text').value.trim();
-                                    const isCorrect = row.querySelector('.opt-correct').checked;
-                                    if (optText) {
-                                        optionsToInsert.push({
-                                            question_id: qData.id,
-                                            option_text: optText,
-                                            is_correct: isCorrect
-                                        });
-                                    }
-                                });
-
-                                if (optionsToInsert.length > 0) {
-                                    await _supabase.from('options').insert(optionsToInsert);
-                                }
-                            }
-                        }
-                    }
+                    // رفع الأسئلة (نص + قطعة قراءة + خيارات / مقالي)
+                    await persistQuestionBlocks(prereqExamId, el.querySelector('.questions-container'));
                 }
             }
 
@@ -2028,50 +2255,112 @@ async function loadCourseLecturesForEdit(courseId) {
         const { data: lectures, error } = await _supabase.from('lectures').select('*').eq('course_id', courseId).order('sort_order', { ascending: true });
         if (error) throw error;
 
-        if (!lectures || lectures.length === 0) {
-            container.innerHTML = `<div class="text-center p-4 text-gray-400 font-bold text-xs">لا توجد أجزاء (فيديوهات) تابعة لهذا الكورس.</div>`;
-            return;
-        }
+        const list = lectures || [];
+        const nextOrder = list.reduce((m, l) => Math.max(m, l.sort_order || 0), 0) + 1;
 
-        container.innerHTML = lectures.map((l, index) => `
+        let html = list.length === 0
+            ? `<div class="text-center p-4 text-gray-400 font-bold text-xs">لا توجد أجزاء (فيديوهات) تابعة لهذا الكورس.</div>`
+            : list.map((l, index) => `
             <div class="bg-slate-800 p-4 rounded-xl border border-slate-700/50 space-y-3">
-                <div class="flex items-center gap-2 mb-2">
-                    <span class="w-5 h-5 bg-emerald-500/20 text-emerald-400 flex items-center justify-center rounded text-[10px] font-black">${index + 1}</span>
-                    <span class="text-xs font-bold text-gray-300">تعديل بيانات الجزء وملفاته</span>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 bg-emerald-500/20 text-emerald-400 flex items-center justify-center rounded text-[10px] font-black">${index + 1}</span>
+                        <span class="text-xs font-bold text-gray-300">تعديل بيانات الجزء وملفاته</span>
+                    </div>
+                    ${l.prerequisite_exam_id
+                        ? `<span class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full"><i class="fa-solid fa-file-signature ml-1"></i>له امتحان</span>`
+                        : `<span class="text-[10px] font-bold text-slate-400 bg-slate-700/50 px-2 py-0.5 rounded-full">بدون امتحان</span>`}
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div class="space-y-1">
                         <label class="text-[10px] text-gray-400 font-bold block">العنوان</label>
-                        <input type="text" id="edit-lec-title-${l.id}" value="${l.title}" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500">
+                        <input type="text" id="edit-lec-title-${l.id}" value="${escapeHtml(l.title)}" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500">
                     </div>
                     <div class="space-y-1">
                         <label class="text-[10px] text-gray-400 font-bold block">رابط الفيديو</label>
-                        <input type="url" id="edit-lec-video-${l.id}" value="${l.video_url || ''}" dir="ltr" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500 font-mono text-left">
+                        <input type="url" id="edit-lec-video-${l.id}" value="${escapeHtml(l.video_url || '')}" dir="ltr" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500 font-mono text-left">
                     </div>
                     <div class="space-y-1 relative">
                         <label class="text-[10px] text-gray-400 font-bold block">تحديث ملف الـ PDF</label>
                         <input type="file" id="edit-lec-pdf-${l.id}" accept="application/pdf" class="w-full px-2 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[10px] file:font-bold file:bg-emerald-500/10 file:text-emerald-500 hover:file:bg-emerald-500/20 transition-all focus:outline-none">
-                        <input type="hidden" id="existing-lec-pdf-${l.id}" value="${l.pdf_url || ''}">
-                        ${l.pdf_url ? `<a href="${l.pdf_url}" target="_blank" class="absolute left-1 top-1 text-[9px] text-emerald-400 underline font-bold px-2 py-0.5 bg-emerald-500/10 rounded">عرض الملف الحالي</a>` : ''}
+                        <input type="hidden" id="existing-lec-pdf-${l.id}" value="${escapeHtml(l.pdf_url || '')}">
+                        ${l.pdf_url ? `<a href="${escapeHtml(l.pdf_url)}" target="_blank" class="absolute left-1 top-1 text-[9px] text-emerald-400 underline font-bold px-2 py-0.5 bg-emerald-500/10 rounded">عرض الملف الحالي</a>` : ''}
                     </div>
                 </div>
-                <div class="pt-2 flex justify-end gap-2">
+                <div class="pt-2 flex flex-wrap justify-end gap-2">
                     ${l.prerequisite_exam_id ? `
-                        <button onclick="loadExamForEdit('${l.prerequisite_exam_id}')" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 flex items-center gap-1.5">
+                        <button type="button" onclick="loadExamForEdit('${l.prerequisite_exam_id}', '${l.id}')" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 flex items-center gap-1.5">
                             <i class="fa-solid fa-file-signature"></i> تعديل الامتحان والأسئلة
                         </button>
-                    ` : ''}
-                    <button onclick="saveLectureEdit('${l.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 flex items-center gap-1.5">
+                    ` : `
+                        <button type="button" onclick="openNewExamEditor('${l.id}')" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-plus"></i> إضافة امتحان لهذا الجزء
+                        </button>
+                    `}
+                    <button type="button" onclick="saveLectureEdit('${l.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 flex items-center gap-1.5">
                         <i class="fa-solid fa-check"></i> حفظ بيانات الجزء
                     </button>
                 </div>
-                <!-- نافذة أسئلة الامتحان -->
-                <div id="exam-container-${l.prerequisite_exam_id}" class="hidden mt-4 border-t border-slate-700 pt-4"></div>
+                <!-- محرر الامتحان -->
+                <div id="lec-exam-box-${l.id}" class="hidden mt-4 border-t border-slate-700 pt-4"></div>
             </div>
         `).join('');
 
+        // لوحة إضافة جزء جديد بعد رفع الكورس
+        html += `
+            <div class="bg-slate-800/50 border border-dashed border-emerald-500/40 rounded-xl p-4 space-y-3">
+                <button type="button" onclick="document.getElementById('add-part-form').classList.toggle('hidden')" class="w-full text-xs font-black text-emerald-400 flex items-center justify-center gap-2 py-1">
+                    <i class="fa-solid fa-plus"></i> إضافة جزء جديد لهذا الكورس
+                </button>
+                <div id="add-part-form" class="hidden space-y-3">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <input type="text" id="new-part-title" placeholder="عنوان الجزء" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500">
+                        <input type="url" id="new-part-video" placeholder="رابط الفيديو https://..." dir="ltr" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500 text-left">
+                        <input type="file" id="new-part-pdf" accept="application/pdf" class="px-2 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[10px] file:font-bold file:bg-emerald-500/10 file:text-emerald-500">
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="saveNewLecturePart(${Number(courseId)}, ${nextOrder})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 flex items-center gap-1.5">
+                            <i class="fa-solid fa-check"></i> حفظ الجزء الجديد
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-400 font-bold">بعد حفظ الجزء يظهر له زر "إضافة امتحان" لإنشاء الامتحان.</p>
+                </div>
+            </div>
+        `;
+
+        container.innerHTML = html;
+
     } catch (e) {
         container.innerHTML = `<div class="text-center p-4 text-red-500 font-bold text-xs">خطأ في تحميل الأجزاء.</div>`;
+    }
+}
+
+async function saveNewLecturePart(courseId, sortOrder) {
+    const title = document.getElementById('new-part-title').value.trim();
+    const video = document.getElementById('new-part-video').value.trim();
+    const pdfFile = document.getElementById('new-part-pdf').files[0];
+    if (!title || !video) { showNotification('عنوان الجزء ورابط الفيديو مطلوبان', 'error'); return; }
+
+    try {
+        let pdfUrl = null;
+        if (pdfFile) {
+            showNotification('جاري رفع ملف الـ PDF...', 'info');
+            pdfUrl = await uploadToSupabase(pdfFile, 'lectures');
+        }
+        const { error } = await _supabase.from('lectures').insert({
+            course_id: courseId,
+            title,
+            video_url: video,
+            pdf_url: pdfUrl,
+            sort_order: sortOrder,
+            is_visible: true,
+            created_at: new Date().toISOString()
+        });
+        if (error) throw error;
+        showNotification('تمت إضافة الجزء الجديد بنجاح ✔️', 'success');
+        await loadCourseLecturesForEdit(courseId);
+    } catch (e) {
+        showNotification('فشل إضافة الجزء: ' + e.message, 'error');
     }
 }
 
@@ -2105,117 +2394,143 @@ async function saveLectureEdit(lectureId) {
 }
 
 // ==========================================
-// تعديل الامتحانات وأسئلتها من داخل نافذة الكورس
+// محرر الامتحان داخل نافذة تعديل الكورس (إنشاء + تعديل)
 // ==========================================
-async function loadExamForEdit(examId) {
-    const container = document.getElementById(`exam-container-${examId}`);
-    container.classList.remove('hidden');
-    container.innerHTML = `<div class="text-center text-xs text-amber-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الامتحان...</div>`;
-    
+function renderExamEditor(lectureId, exam, questions) {
+    const box = document.getElementById(`lec-exam-box-${lectureId}`);
+    box.classList.remove('hidden');
+    const isNew = !exam;
+
+    box.innerHTML = `
+        <div class="exam-editor space-y-4 bg-slate-900/60 p-4 rounded-xl border ${isNew ? 'border-sky-500/40' : 'border-amber-500/30'}" data-exam-id="${exam ? exam.id : ''}" data-lecture-id="${lectureId}">
+            <div class="flex justify-between items-center">
+                <h5 class="text-sm font-black ${isNew ? 'text-sky-400' : 'text-amber-400'} flex items-center gap-1.5">
+                    <i class="fa-solid ${isNew ? 'fa-circle-plus' : 'fa-pen-to-square'}"></i> ${isNew ? 'إنشاء امتحان لهذا الجزء' : 'تعديل الامتحان والأسئلة'}
+                </h5>
+                <button type="button" onclick="document.getElementById('lec-exam-box-${lectureId}').classList.add('hidden')" class="text-gray-400 hover:text-white text-xs"><i class="fa-solid fa-xmark"></i> إغلاق</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                    <label class="text-[10px] text-gray-400 block mb-1">اسم الامتحان</label>
+                    <input type="text" class="exam-title-input w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white outline-none focus:border-amber-500" placeholder="مثال: اختبار الجزء الأول">
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-400 block mb-1">المدة (بالدقائق)</label>
+                    <input type="number" min="1" class="exam-duration-input w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white outline-none focus:border-amber-500">
+                </div>
+            </div>
+            <div class="exam-questions space-y-3"></div>
+            <button type="button" onclick="addQuestionToContainer(this.closest('.exam-editor').querySelector('.exam-questions'))" class="w-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-2.5 rounded-lg hover:bg-amber-500/20 transition-all flex items-center gap-1.5 justify-center">
+                <i class="fa-solid fa-plus"></i> إضافة سؤال جديد
+            </button>
+            <button type="button" onclick="saveExamEditor(this)" class="w-full bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all active:scale-95 flex items-center justify-center gap-2">
+                <i class="fa-solid fa-floppy-disk"></i> ${isNew ? 'حفظ الامتحان وربطه بالجزء' : 'حفظ الامتحان والأسئلة بجميع تعديلاتها'}
+            </button>
+        </div>
+    `;
+
+    const editor = box.querySelector('.exam-editor');
+    editor.querySelector('.exam-title-input').value = exam ? (exam.title || '') : '';
+    editor.querySelector('.exam-duration-input').value = exam ? (exam.duration_minutes || 15) : 15;
+
+    const list = editor.querySelector('.exam-questions');
+    editor.dataset.origQs = (questions || []).map(q => q.id).join(',');
+    (questions || []).forEach(q => {
+        const opts = (q.options || []).map(o => ({ id: o.id, text: o.option_text, correct: !!o.is_correct }));
+        while (q.question_type !== 'essay' && opts.length < 4) opts.push({});
+        addQuestionToContainer(list, {
+            id: q.id,
+            text: q.question_text,
+            points: q.points,
+            passage: q.passage,
+            type: q.question_type === 'essay' ? 'essay' : 'mcq',
+            options: opts
+        });
+    });
+    if (isNew) addQuestionToContainer(list, {});
+}
+
+function openNewExamEditor(lectureId) {
+    renderExamEditor(lectureId, null, []);
+}
+
+async function loadExamForEdit(examId, lectureId) {
+    const box = document.getElementById(`lec-exam-box-${lectureId}`);
+    box.classList.remove('hidden');
+    box.innerHTML = `<div class="text-center text-xs text-amber-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الامتحان...</div>`;
+
     try {
         const { data: exam, error: examErr } = await _supabase.from('exams').select('*').eq('id', examId).single();
-        const { data: questions, error: qErr } = await _supabase.from('questions').select('*, options(*)').eq('exam_id', examId).order('created_at', {ascending: true});
-        
+        const { data: questions, error: qErr } = await _supabase.from('questions').select('*, options(*)').eq('exam_id', examId).order('created_at', { ascending: true });
         if (examErr || qErr) throw new Error('خطأ في جلب بيانات الامتحان والأسئلة');
-        
-        let html = `
-            <div class="space-y-4 bg-slate-900/50 p-4 rounded-xl border border-slate-700">
-                <div class="flex justify-between items-center">
-                    <h5 class="text-sm font-bold text-amber-400 flex items-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i> تعديل بيانات الامتحان</h5>
-                    <button onclick="document.getElementById('exam-container-${examId}').classList.add('hidden')" class="text-gray-400 hover:text-white text-xs"><i class="fa-solid fa-xmark"></i> إغلاق</button>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="text-[10px] text-gray-400 block mb-1">اسم الامتحان</label>
-                        <input type="text" id="edit-exam-title-${exam.id}" value="${exam.title}" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label class="text-[10px] text-gray-400 block mb-1">المدة (بالدقائق)</label>
-                        <input type="number" id="edit-exam-duration-${exam.id}" value="${exam.duration_minutes}" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white outline-none focus:border-amber-500">
-                    </div>
-                </div>
-                <div class="space-y-4 mt-3">
-        `;
-        
-        questions.forEach((q, qIndex) => {
-            html += `
-                <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-600 shadow-sm">
-                    <label class="text-[10px] text-emerald-400 font-bold block mb-1">السؤال ${qIndex + 1}</label>
-                    <input type="text" data-type="question" data-q-id="${q.id}" value="${q.question_text}" class="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-xs text-white mb-3 outline-none focus:border-emerald-500" required>
-                    <label class="text-[10px] text-gray-400 block mb-2">الخيارات (حدد الصحيح من الدائرة) - يمكنك ترك الحقول الفارغة لعدم إضافتها</label>
-                    <div class="space-y-2">
-            `;
-            // دعم مرونة الخيارات (أقل حد 2، أقصى حد 4)
-            let opts = q.options || [];
-            for (let i = 0; i < 4; i++) {
-                let opt = opts[i] || { id: `new_${q.id}_${i}`, option_text: '', is_correct: false };
-                html += `
-                    <div class="flex items-center gap-2">
-                        <input type="radio" name="correct_opt_${q.id}" value="${opt.id}" ${opt.is_correct ? 'checked' : ''} class="w-4 h-4 text-emerald-500 bg-slate-900 border-slate-600 focus:ring-emerald-500 cursor-pointer">
-                        <input type="text" data-type="option" data-opt-id="${opt.id}" data-q-id="${q.id}" value="${opt.option_text}" placeholder="الخيار ${i+1} ${i>1?'(اختياري)':''}" class="w-full px-3 py-1.5 bg-slate-900 border border-slate-600 rounded text-xs text-white outline-none focus:border-emerald-500" ${i<=1 && opt.id.startsWith('new_') === false ? 'required' : ''}>
-                    </div>
-                `;
-            }
-            html += `</div></div>`;
-        });
-        
-        html += `
-                </div>
-                <button type="button" onclick="saveExamEdit('${exam.id}')" class="mt-4 w-full bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all active:scale-95 flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-floppy-disk"></i> حفظ الامتحان والأسئلة بجميع تعديلاتها
-                </button>
-            </div>
-        `;
-        container.innerHTML = html;
-    } catch(e) {
-        container.innerHTML = `<div class="text-center text-xs text-red-400 font-bold p-3">فشل تحميل بيانات الامتحان للأسف</div>`;
+        renderExamEditor(lectureId, exam, questions || []);
+    } catch (e) {
+        box.innerHTML = `<div class="text-center text-xs text-red-400 font-bold p-3">فشل تحميل بيانات الامتحان للأسف</div>`;
     }
 }
 
-async function saveExamEdit(examId) {
-    const title = document.getElementById(`edit-exam-title-${examId}`).value.trim();
-    const duration = document.getElementById(`edit-exam-duration-${examId}`).value;
-    
+async function saveExamEditor(btn) {
+    const editor = btn.closest('.exam-editor');
+    const lectureId = editor.dataset.lectureId;
+    let examId = editor.dataset.examId;
+    const title = editor.querySelector('.exam-title-input').value.trim();
+    const duration = parseInt(editor.querySelector('.exam-duration-input').value) || 15;
+    const list = editor.querySelector('.exam-questions');
+    const courseId = document.getElementById('editCourseId').value;
+
+    if (!title) { showNotification('اكتب اسم الامتحان أولاً', 'error'); return; }
+    const vErr = validateQuestionBlocks(list);
+    if (vErr) { showNotification(vErr, 'error'); return; }
+
+    const original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> جاري الحفظ...`;
+
     try {
-        showNotification('جاري حفظ التعديلات وحفظ أسئلة الامتحان...', 'info');
+        const isNew = !examId;
 
-        await _supabase.from('exams').update({ title, duration_minutes: duration }).eq('id', examId);
-        
-        const qInputs = document.querySelectorAll(`#exam-container-${examId} input[data-type="question"]`);
-        for (let qInput of qInputs) {
-            const qId = qInput.getAttribute('data-q-id');
-            const qText = qInput.value.trim();
-            if(qText) {
-                await _supabase.from('questions').update({ question_text: qText }).eq('id', qId);
-            }
-            
-            const optInputs = document.querySelectorAll(`#exam-container-${examId} input[data-type="option"][data-q-id="${qId}"]`);
-            const correctRadio = document.querySelector(`#exam-container-${examId} input[name="correct_opt_${qId}"]:checked`);
-            const correctOptId = correctRadio ? correctRadio.value : null;
+        if (isNew) {
+            const { data, error } = await _supabase.from('exams').insert({
+                title,
+                duration_minutes: duration,
+                course_id: courseId,
+                is_active: true,
+                exam_type: 'lecture_prerequisite',
+                created_at: new Date().toISOString()
+            }).select().single();
+            if (error) throw error;
+            examId = data.id;
 
-            for (let optInput of optInputs) {
-                const optId = optInput.getAttribute('data-opt-id');
-                const optText = optInput.value.trim();
-                const isCorrect = (optId === correctOptId);
-                
-                if (optId.startsWith('new_')) {
-                    if (optText) { // إضافة خيار جديد إن أضافه الأدمن وكان فارغاً
-                        await _supabase.from('options').insert({ question_id: qId, option_text: optText, is_correct: isCorrect });
-                    }
-                } else {
-                    if (optText) {
-                        await _supabase.from('options').update({ option_text: optText, is_correct: isCorrect }).eq('id', optId);
-                    } else {
-                        // إذا قام بمسح النص، يتم حذفه من القاعدة
-                        await _supabase.from('options').delete().eq('id', optId);
-                    }
-                }
+            const { error: linkErr } = await _supabase.from('lectures').update({ prerequisite_exam_id: examId }).eq('id', lectureId);
+            if (linkErr) throw linkErr;
+        } else {
+            const { error } = await _supabase.from('exams').update({ title, duration_minutes: duration }).eq('id', examId);
+            if (error) throw error;
+
+            // الأسئلة التي حذفها الأدمن من الشاشة
+            const present = [...list.querySelectorAll('.question-block')].map(b => b.dataset.qid).filter(Boolean);
+            const removed = (editor.dataset.origQs || '').split(',').filter(id => id && !present.includes(id));
+            if (removed.length) {
+                await _supabase.from('options').delete().in('question_id', removed);
+                const { error: delErr } = await _supabase.from('questions').delete().in('id', removed);
+                if (delErr) throw new Error('تعذر حذف سؤال لوجود إجابات طلاب مرتبطة به: ' + delErr.message);
             }
         }
-        showNotification('تم تحديث الامتحان والاختيارات بنجاح! 📝', 'success');
-        document.getElementById(`exam-container-${examId}`).classList.add('hidden');
-    } catch(e) {
-        showNotification('حدث خطأ أثناء حفظ الامتحان: ' + e.message, 'error');
+
+        await persistQuestionBlocks(examId, list);
+        showNotification(isNew ? 'تم إنشاء الامتحان وربطه بالجزء بنجاح 🎉' : 'تم تحديث الامتحان والأسئلة بنجاح! 📝', 'success');
+
+        if (isNew) {
+            await loadCourseLecturesForEdit(courseId);
+            await loadExamForEdit(examId, lectureId);
+        } else {
+            await loadExamForEdit(examId, lectureId);
+        }
+    } catch (e) {
+        console.error(e);
+        showNotification('حدث خطأ أثناء حفظ الامتحان: ' + (e.message || e), 'error');
+        btn.disabled = false;
+        btn.innerHTML = original;
     }
 }
 
