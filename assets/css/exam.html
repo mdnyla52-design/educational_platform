@@ -402,6 +402,23 @@
                 examId = examData.id;
                 document.getElementById('course-title-header').innerText = examData.title;
 
+                // بوابة الاشتراك: الامتحان متاح فقط للمشتركين في الكورس
+                const { data: activeSubscription } = await supabaseClient
+                    .from('course_subscriptions')
+                    .select('id')
+                    .eq('student_id', currentStudentId)
+                    .eq('course_id', examData.course_id)
+                    .maybeSingle();
+
+                if (!activeSubscription) {
+                    hideGlobalLoader();
+                    showCustomModal('danger', 'تنبيه أمني', 'عذراً، أنت غير مشترك في هذا الكورس أو بانتظار تفعيل الأدمن لحسابك.', [
+                        { text: 'العودة للوحة التحكم', callback: () => window.location.href = "student-dashboard.html", primary: true }
+                    ]);
+                    showError("عذراً، لا يمكنك دخول امتحان كورس غير مشترك به.");
+                    return;
+                }
+
                 // فحص سريع لوجود نتيجة سابقة
                 const { data: existingResult } = await supabaseClient
                     .from('student_results')
@@ -424,7 +441,7 @@
 
                 const { data: questionsData, error: questionsError } = await supabaseClient
                     .from('questions')
-                    .select('id, question_text, passage, options(id, option_text, is_correct)')
+                    .select('id, question_text, passage, options(id, option_text)')
                     .eq('exam_id', examId);
 
                 if (questionsError || !questionsData || questionsData.length === 0) {
@@ -713,74 +730,34 @@
             lockInterfaceElements();
 
             try {
-                let correctCount = 0;
-                for (let i = 0; i < quizData.length; i++) {
-                    const q = quizData[i];
-                    if (q.selectedOptionId !== null) {
-                        const matched = q.options.find(opt => opt.id === q.selectedOptionId);
-                        if (matched && matched.is_correct === true) {
-                            correctCount++;
-                        }
-                    }
-                }
-
-                const totalQuestions = quizData.length;
-                const finalScore = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
-
-                // تسجيل إجابة كل سؤال على حدة عشان تظهر في صفحة مراجعة الامتحان بعد كده
-                const answersToInsert = quizData.map(q => ({
-                    student_id: currentStudentId,
-                    exam_id: examId,
+                // التصحيح والحفظ يتمان على الخادم عبر دالة آمنة تتحقق من الاشتراك والمحاولة الواحدة
+                const answersPayload = quizData.map(q => ({
                     question_id: q.id,
                     selected_option_id: q.selectedOptionId
                 }));
 
-                const { error: answersError } = await supabaseClient
-                    .from('student_answers')
-                    .insert(answersToInsert);
+                const { data: submitResult, error: submitError } = await supabaseClient
+                    .rpc('submit_exam', { p_exam_id: examId, p_answers: answersPayload });
 
-                if (answersError) {
-                    console.error("Student Answers Save Error:", answersError);
-                    // مش بنوقف عملية التسليم لو فشل حفظ التفاصيل، الدرجة النهائية أهم حاجة تتحفظ
-                }
-
-                let { error: saveError } = await supabaseClient
-                    .from('student_results')
-                    .upsert({
-                        student_id: currentStudentId,
-                        exam_id: examId,
-                        score: finalScore,
-                        submission_date: new Date().toISOString()
-                    }, { onConflict: 'student_id,exam_id' });
-
-                if (saveError) {
-                    const { data: existingRecord } = await supabaseClient
-                        .from('student_results')
-                        .select('id')
-                        .eq('student_id', currentStudentId)
-                        .eq('exam_id', examId)
-                        .maybeSingle();
-
-                    if (existingRecord) {
-                        const { error } = await supabaseClient
-                            .from('student_results')
-                            .update({ score: finalScore, submission_date: new Date().toISOString() })
-                            .eq('id', existingRecord.id);
-                        saveError = error;
-                    } else {
-                        const { error } = await supabaseClient
-                            .from('student_results')
-                            .insert({
-                                student_id: currentStudentId, 
-                                exam_id: examId, 
-                                score: finalScore,
-                                submission_date: new Date().toISOString()
-                            });
-                        saveError = error;
+                if (submitError) {
+                    if ((submitError.message || '').includes('already_submitted')) {
+                        showCustomModal('danger', 'غير مسموح بالدخول المتكرر', 'لقد قمت بتأدية هذا الاختبار ومزامنة إجاباتك مسبقاً.', [
+                            { text: 'العودة للوحة التحكم', callback: () => window.location.href = "student-dashboard.html", primary: true }
+                        ]);
+                        return;
                     }
+                    if ((submitError.message || '').includes('not_subscribed')) {
+                        showCustomModal('danger', 'تنبيه أمني', 'عذراً، أنت غير مشترك في هذا الكورس أو بانتظار تفعيل الأدمن لحسابك.', [
+                            { text: 'العودة للوحة التحكم', callback: () => window.location.href = "student-dashboard.html", primary: true }
+                        ]);
+                        return;
+                    }
+                    throw submitError;
                 }
 
-                if (saveError) throw saveError;
+                const correctCount = submitResult?.correct ?? 0;
+                const totalQuestions = submitResult?.total ?? quizData.length;
+                const finalScore = submitResult?.score ?? 0;
 
                 showCustomModal('success', 'تم حفظ الإجابات بنجاح', `تم إنهاء الامتحان ورصد النتائج!\nالأسئلة الصحيحة: ${correctCount} من ${totalQuestions}\nالنتيجة الإجمالية الكلية: ${finalScore}%`, [
                     { text: 'عرض المراجعة والدرجة', callback: () => window.location.href = `review-exam.html?exam_id=${examId}`, primary: true }

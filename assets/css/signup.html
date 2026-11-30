@@ -337,6 +337,11 @@
 
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+        // مستخدم مسجل دخوله بالفعل؟ وجهه للرئيسية بدل عرض فورم إنشاء حساب جديد
+        supabaseClient.auth.getSession().then(({ data: { session } }) => {
+            if (session) window.location.replace('index.html');
+        });
+
         // دالة التحقق من صحة رقم الهاتف المصري
         function isValidEgyptianPhone(phone) {
             const regex = /^01[0125][0-9]{8}$/;

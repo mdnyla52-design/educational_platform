@@ -2481,7 +2481,8 @@ async function loadExamForEdit(examId, lectureId) {
 
     try {
         const { data: exam, error: examErr } = await _supabase.from('exams').select('*').eq('id', examId).single();
-        const { data: questions, error: qErr } = await _supabase.from('questions').select('*, options(*)').eq('exam_id', examId).order('created_at', { ascending: true });
+        // عبر دالة آمنة لأن عمود is_correct لم يعد متاحاً للقراءة المباشرة من العميل
+        const { data: questions, error: qErr } = await _supabase.rpc('admin_get_exam_questions', { p_exam_id: examId });
         if (examErr || qErr) throw new Error('خطأ في جلب بيانات الامتحان والأسئلة');
         renderExamEditor(lectureId, exam, questions || []);
     } catch (e) {

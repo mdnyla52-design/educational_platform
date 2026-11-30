@@ -236,6 +236,11 @@
 
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+        // مستخدم مسجل دخوله بالفعل؟ وجهه للرئيسية بدل عرض فورم الدخول مرة أخرى
+        supabaseClient.auth.getSession().then(({ data: { session } }) => {
+            if (session) window.location.replace('index.html');
+        });
+
         function togglePassword(inputId, iconId) {
             const passwordInput = document.getElementById(inputId);
             const toggleIcon = document.getElementById(iconId);

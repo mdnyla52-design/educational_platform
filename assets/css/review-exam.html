@@ -93,66 +93,33 @@ async function loadReview() {
     return;
   }
 
-  // 2) بيانات الامتحان
-  const { data: exam, error: examError } = await supabaseClient
-    .from('exams')
-    .select('id, title')
-    .eq('id', examId)
-    .single();
+  // 2) جلب المراجعة كاملة عبر دالة آمنة لا تُرجع الإجابات الصحيحة إلا بعد تسليم الطالب للامتحان
+  const { data: review, error: reviewError } = await supabaseClient
+    .rpc('get_exam_review', { p_exam_id: examId });
 
-  if (examError || !exam) {
+  if (reviewError) {
+    if ((reviewError.message || '').includes('not_submitted')) {
+      showError('لا يمكنك مراجعة الإجابات الصحيحة قبل أداء هذا الامتحان أولاً.');
+    } else if ((reviewError.message || '').includes('not_authenticated')) {
+      showError('لازم تسجل دخول عشان تشوف مراجعة الامتحان.');
+    } else {
+      showError('حصل خطأ في تحميل مراجعة الامتحان.');
+    }
+    return;
+  }
+
+  if (!review) {
     showError('الامتحان غير موجود.');
     return;
   }
 
-  // 3) الأسئلة الخاصة بالامتحان
-  const { data: questions, error: qError } = await supabaseClient
-    .from('questions')
-    .select('id, question_text, passage, points, question_type, created_at')
-    .eq('exam_id', examId)
-    .order('created_at', { ascending: true });
+  const exam = { title: review.exam_title };
+  const questions = review.questions || [];
 
-  if (qError || !questions || questions.length === 0) {
+  if (questions.length === 0) {
     showError('لا توجد أسئلة لهذا الامتحان.');
     return;
   }
-
-  const questionIds = questions.map(q => q.id);
-
-  // 4) الاختيارات الخاصة بكل الأسئلة دي
-  const { data: options, error: oError } = await supabaseClient
-    .from('options')
-    .select('id, question_id, option_text, is_correct')
-    .in('question_id', questionIds);
-
-  if (oError) {
-    showError('حصل خطأ في تحميل الاختيارات.');
-    return;
-  }
-
-  // 5) إجابات الطالب (محاولة واحدة بس لكل امتحان)
-  const { data: studentAnswers, error: saError } = await supabaseClient
-    .from('student_answers')
-    .select('question_id, selected_option_id, essay_answer, points_awarded')
-    .eq('exam_id', examId)
-    .eq('student_id', user.id);
-
-  if (saError) {
-    showError('حصل خطأ في تحميل إجاباتك.');
-    return;
-  }
-
-  // ====== تجهيز البيانات للعرض ======
-  const optionsByQuestion = {};
-  options.forEach(opt => {
-    if (!optionsByQuestion[opt.question_id]) optionsByQuestion[opt.question_id] = [];
-    optionsByQuestion[opt.question_id].push(opt);
-  });
-
-  const answerByQuestion = {};
-  studentAnswers.forEach(ans => {
-    answerByQuestion[ans.question_id] = ans;
-  });
 
   let correctCount = 0;
   let totalPoints = 0;
@@ -162,8 +129,8 @@ async function loadReview() {
   container.innerHTML = '';
 
   questions.forEach((q, index) => {
-    const qOptions = optionsByQuestion[q.id] || [];
-    const studentAnswer = answerByQuestion[q.id];
+    const qOptions = q.options || [];
+    const studentAnswer = q.answer;
     const correctOption = qOptions.find(o => o.is_correct);
 
     totalPoints += q.points || 0;

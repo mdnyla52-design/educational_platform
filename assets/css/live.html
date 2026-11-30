@@ -622,6 +622,12 @@
                         document.getElementById('streamStatusText').innerText = "غير مباشر 🔴";
                         document.getElementById('streamStatusText').className = "text-xs font-semibold text-slate-500";
                         document.getElementById('offlinePlaceholder').classList.remove('hidden');
+                        // إخفاء شاشة المعاينة حتى لا تتداخل نصوصها مع شاشة عدم وجود بث
+                        const posterEl = document.getElementById('posterScreen');
+                        if (posterEl) {
+                            posterEl.classList.add('opacity-0', 'pointer-events-none');
+                            setTimeout(() => posterEl.classList.add('hidden'), 500);
+                        }
                     }
 
                     // إعادة تحميل الشات ليكون متوافقاً مع الغرفة المكتشفة
