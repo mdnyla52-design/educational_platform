@@ -116,6 +116,8 @@ async function loadReview() {
   const exam = { title: review.exam_title };
   const questions = review.questions || [];
 
+  const escapeHtmlText = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   if (questions.length === 0) {
     showError('لا توجد أسئلة لهذا الامتحان.');
     return;
@@ -153,17 +155,22 @@ async function loadReview() {
     let bodyHtml = '';
 
     if (q.question_type === 'essay') {
-      const earned = studentAnswer?.points_awarded ?? 0;
-      earnedPoints += earned;
+      const isPending = studentAnswer && studentAnswer.points_awarded === null;
+      const earned = isPending ? null : (studentAnswer?.points_awarded ?? 0);
+      if (isPending) {
+        totalPoints -= q.points || 0;
+      } else {
+        earnedPoints += earned;
+      }
       bodyHtml = `
         <div class="space-y-2">
           <p class="text-sm text-slate-500 dark:text-slate-400">إجابتك:</p>
-          <p class="p-3 rounded-lg bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
-            ${studentAnswer?.essay_answer || '(لم تتم الإجابة)'}
+          <p class="p-3 rounded-lg bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+            ${escapeHtmlText(studentAnswer?.essay_answer || '(لم تتم الإجابة)')}
           </p>
-          <p class="text-sm text-slate-500 dark:text-slate-400">
-            الدرجة: ${earned} من ${q.points || 0}
-          </p>
+          ${isPending
+            ? '<p class="text-sm font-bold text-amber-600 dark:text-amber-400">بانتظار التصحيح اليدوي من المدرس</p>'
+            : `<p class="text-sm text-slate-500 dark:text-slate-400">الدرجة: ${earned} من ${q.points || 0}</p>`}
         </div>
       `;
     } else {

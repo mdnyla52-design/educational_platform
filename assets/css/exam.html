@@ -441,7 +441,7 @@
 
                 const { data: questionsData, error: questionsError } = await supabaseClient
                     .from('questions')
-                    .select('id, question_text, passage, options(id, option_text)')
+                    .select('id, question_text, passage, question_type, options(id, option_text)')
                     .eq('exam_id', examId);
 
                 if (questionsError || !questionsData || questionsData.length === 0) {
@@ -453,9 +453,11 @@
                 quizData = questionsData.map(q => ({
                     id: q.id,
                     question_text: q.question_text,
-                    passage: q.passage, 
+                    passage: q.passage,
+                    question_type: q.question_type === 'essay' ? 'essay' : 'mcq',
                     options: Array.isArray(q.options) ? q.options : [],
-                    selectedOptionId: null 
+                    selectedOptionId: null,
+                    essayAnswer: ''
                 }));
 
                 enableExamControls();
@@ -517,7 +519,7 @@
                 
                 btn.disabled = isSubmitting;
                 const isCurrent = index === currentIndex;
-                const isAnswered = q.selectedOptionId !== null;
+                const isAnswered = isQuestionAnswered(q);
 
                 let baseClass = "w-10 h-10 rounded-xl text-xs font-black transition-all border flex items-center justify-center active:scale-90 ";
                 if (isCurrent) {
@@ -545,7 +547,30 @@
             const optionsContainer = document.getElementById('options-container');
             optionsContainer.innerHTML = '';
 
-            if (currentQ.options && currentQ.options.length > 0) {
+            if (currentQ.question_type === 'essay') {
+                const essayWrap = document.createElement('div');
+                essayWrap.className = 'space-y-2';
+                essayWrap.innerHTML = `
+                    <label class="flex items-center gap-2 text-xs font-black text-emerald-700">
+                        <i class="fa-solid fa-pen"></i>
+                        <span>سؤال مقالي — اكتب إجابتك بالتفصيل (سيتم تصحيحها يدوياً من المدرس):</span>
+                    </label>
+                    <textarea id="essay-answer-input" rows="6" ${isSubmitting ? 'disabled' : ''}
+                        class="w-full p-4 rounded-2xl border border-gray-200 bg-gray-50/20 text-xs sm:text-sm font-semibold text-gray-800 leading-loose focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all resize-y"
+                        placeholder="اكتب إجابتك هنا..."></textarea>
+                    <div class="text-left text-[10px] text-gray-400 font-bold"><span id="essay-char-count">0</span> حرف</div>
+                `;
+                optionsContainer.appendChild(essayWrap);
+                const essayInput = document.getElementById('essay-answer-input');
+                const essayCounter = document.getElementById('essay-char-count');
+                essayInput.value = currentQ.essayAnswer || '';
+                essayCounter.innerText = (currentQ.essayAnswer || '').length;
+                essayInput.addEventListener('input', () => {
+                    currentQ.essayAnswer = essayInput.value;
+                    essayCounter.innerText = essayInput.value.length;
+                    updateGridStatus();
+                });
+            } else if (currentQ.options && currentQ.options.length > 0) {
                 const fragment = document.createDocumentFragment();
                 currentQ.options.forEach((optionObj) => {
                     const isSelected = currentQ.selectedOptionId === optionObj.id;
@@ -627,6 +652,11 @@
             renderQuestion();
         }
 
+        function isQuestionAnswered(q) {
+            if (q.question_type === 'essay') return (q.essayAnswer || '').trim() !== '';
+            return q.selectedOptionId !== null;
+        }
+
         function navigateQuestion(direction) {
             if (isSubmitting) return;
             currentIndex += direction;
@@ -706,7 +736,7 @@
                 return;
             }
 
-            const unansweredCount = quizData.filter(q => q.selectedOptionId === null).length;
+            const unansweredCount = quizData.filter(q => !isQuestionAnswered(q)).length;
             if (unansweredCount > 0) {
                 showCustomModal('warning', 'أسئلة غير مكتملة', `لديك ${unansweredCount} أسئلة معلقة بدون إجابات، هل تريد تأكيد إرسال الورقة؟`, [
                     { text: 'الرجوع للمراجعة', callback: () => {}, primary: false },
@@ -733,7 +763,8 @@
                 // التصحيح والحفظ يتمان على الخادم عبر دالة آمنة تتحقق من الاشتراك والمحاولة الواحدة
                 const answersPayload = quizData.map(q => ({
                     question_id: q.id,
-                    selected_option_id: q.selectedOptionId
+                    selected_option_id: q.question_type === 'essay' ? null : q.selectedOptionId,
+                    essay_answer: q.question_type === 'essay' ? (q.essayAnswer || '').trim() : null
                 }));
 
                 const { data: submitResult, error: submitError } = await supabaseClient
@@ -758,8 +789,10 @@
                 const correctCount = submitResult?.correct ?? 0;
                 const totalQuestions = submitResult?.total ?? quizData.length;
                 const finalScore = submitResult?.score ?? 0;
+                const pendingEssays = submitResult?.pending_essays ?? 0;
+                const pendingNote = pendingEssays > 0 ? `\nملحوظة: ${pendingEssays} سؤال مقالي بانتظار التصحيح اليدوي من المدرس وستتحدث درجتك بعده.` : '';
 
-                showCustomModal('success', 'تم حفظ الإجابات بنجاح', `تم إنهاء الامتحان ورصد النتائج!\nالأسئلة الصحيحة: ${correctCount} من ${totalQuestions}\nالنتيجة الإجمالية الكلية: ${finalScore}%`, [
+                showCustomModal('success', 'تم حفظ الإجابات بنجاح', `تم إنهاء الامتحان ورصد النتائج!\nالأسئلة الصحيحة: ${correctCount} من ${totalQuestions}\nالنتيجة الإجمالية الكلية: ${finalScore}%${pendingNote}`, [
                     { text: 'عرض المراجعة والدرجة', callback: () => window.location.href = `review-exam.html?exam_id=${examId}`, primary: true }
                 ]);
 

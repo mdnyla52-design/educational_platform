@@ -515,6 +515,9 @@ button, input, select, textarea {
 <button id="tab-notification-btn" onclick="switchPanel('notification')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
 <i class="fa-solid fa-bell"></i> التنبيهات
 </button>
+<button id="tab-grading-btn" onclick="switchPanel('grading')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
+<i class="fa-solid fa-marker"></i> تصحيح المقالي
+</button>
 <button id="tab-admin-btn" onclick="switchPanel('admin')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
 <i class="fa-solid fa-user-shield"></i> إدارة الأدمن
 </button>
@@ -849,6 +852,30 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
 </tbody>
 </table>
 </div>
+</div>
+</div>
+
+<!-- 4.5 لوحة تصحيح الأسئلة المقالية -->
+<div id="panel-grading" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-6 hidden animate-scale-up">
+<div class="border-b border-gray-100 pb-4">
+<h2 class="text-base sm:text-lg font-black text-slate-950 flex items-center gap-2">
+<i class="fa-solid fa-marker text-emerald-600"></i> تصحيح الأسئلة المقالية
+</h2>
+<p class="text-[11px] text-gray-400 font-bold mt-1">راجع إجابات الطلاب المقالية ورصد درجاتها — درجة الطالب النهائية بتتحدث تلقائيًا بعد الاعتماد.</p>
+</div>
+
+<div id="grading-exams-list" class="space-y-3">
+<div class="text-center p-6 text-gray-400 font-bold text-xs"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الامتحانات...</div>
+</div>
+
+<div id="grading-submissions-wrap" class="hidden space-y-4 border-t border-gray-100 pt-5">
+<div class="flex items-center justify-between gap-3 flex-wrap">
+<h3 id="grading-exam-title" class="text-sm font-black text-slate-900"></h3>
+<button type="button" onclick="loadGradingPanel()" class="text-[11px] font-black text-gray-500 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-xl transition-all active:scale-95">
+<i class="fa-solid fa-arrow-right ml-1"></i> رجوع لقائمة الامتحانات
+</button>
+</div>
+<div id="grading-submissions-list" class="space-y-4"></div>
 </div>
 </div>
 
@@ -1257,7 +1284,7 @@ function showNotification(message, type = 'success') {
 // إدارة التنقل بين اللوحات الرئيسية (Switch Panels)
 // ==========================================
 function switchPanel(panelId) {
-    const panels = ['course', 'student', 'coupon', 'notification', 'admin', 'archive', 'live'];
+    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'live'];
     panels.forEach(id => {
         const p = document.getElementById(`panel-${id}`);
         const btn = document.getElementById(`tab-${id}-btn`);
@@ -1290,6 +1317,8 @@ function switchPanel(panelId) {
         fetchAdminsList();
     } else if (panelId === 'notification') {
         fetchNotificationsList();
+    } else if (panelId === 'grading') {
+        loadGradingPanel();
     } else if (panelId === 'student') {
         populateStageFilterOptions();
         loadAllStudents();
@@ -1298,6 +1327,213 @@ function switchPanel(panelId) {
     } else if (panelId === 'coupon') {
         fetchCouponsList();
         populateCouponCourseSelect();
+    }
+}
+
+// ==========================================
+// لوحة تصحيح الأسئلة المقالية
+// ==========================================
+let currentGradingExamId = null;
+let currentGradingExamTitle = '';
+
+async function loadGradingPanel() {
+    const listEl = document.getElementById('grading-exams-list');
+    document.getElementById('grading-submissions-wrap').classList.add('hidden');
+    listEl.innerHTML = `<div class="text-center p-6 text-gray-400 font-bold text-xs"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الامتحانات...</div>`;
+
+    try {
+        const { data, error } = await _supabase.rpc('admin_essay_exams');
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+            listEl.innerHTML = `<div class="text-center p-8 text-gray-400 font-bold text-xs">لا توجد أسئلة مقالية في الامتحانات حاليًا.</div>`;
+            return;
+        }
+
+        listEl.innerHTML = '';
+        data.forEach(ex => {
+            const card = document.createElement('div');
+            card.className = 'flex flex-wrap items-center justify-between gap-3 bg-gray-50 border border-gray-100 rounded-2xl p-4';
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+            const title = document.createElement('div');
+            title.className = 'font-black text-slate-900 text-xs sm:text-sm truncate';
+            title.textContent = ex.exam_title || 'امتحان';
+            const meta = document.createElement('div');
+            meta.className = 'text-[10px] text-gray-400 font-bold mt-1';
+            meta.textContent = `${ex.course_title || ''} — ${ex.essay_questions} سؤال مقالي`;
+            info.appendChild(title);
+            info.appendChild(meta);
+
+            const side = document.createElement('div');
+            side.className = 'flex items-center gap-2 flex-wrap';
+
+            const badge = document.createElement('span');
+            const pending = ex.pending_count || 0;
+            badge.className = pending > 0
+                ? 'bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-lg text-[10px] font-black'
+                : 'bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-[10px] font-black';
+            badge.textContent = pending > 0 ? `${pending} بانتظار التصحيح` : 'تم تصحيح الكل';
+
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-[11px] font-black transition-all active:scale-95';
+            openBtn.innerHTML = '<i class="fa-solid fa-pen-to-square ml-1"></i> عرض الإجابات';
+            openBtn.onclick = () => openGradingExam(ex.exam_id, ex.exam_title || 'امتحان');
+
+            side.appendChild(badge);
+            side.appendChild(openBtn);
+            card.appendChild(info);
+            card.appendChild(side);
+            listEl.appendChild(card);
+        });
+    } catch (err) {
+        console.error(err);
+        listEl.innerHTML = `<div class="text-center p-6 text-red-500 font-bold text-xs">حدث خطأ أثناء تحميل الامتحانات.</div>`;
+    }
+}
+
+async function openGradingExam(examId, examTitle) {
+    currentGradingExamId = examId;
+    currentGradingExamTitle = examTitle;
+
+    const wrap = document.getElementById('grading-submissions-wrap');
+    const listEl = document.getElementById('grading-submissions-list');
+    document.getElementById('grading-exam-title').textContent = examTitle;
+    wrap.classList.remove('hidden');
+    listEl.innerHTML = `<div class="text-center p-6 text-gray-400 font-bold text-xs"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل إجابات الطلاب...</div>`;
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    try {
+        const { data, error } = await _supabase.rpc('admin_essay_submissions', { p_exam_id: examId });
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+            listEl.innerHTML = `<div class="text-center p-8 text-gray-400 font-bold text-xs">لا توجد إجابات مقالية مرسلة لهذا الامتحان حتى الآن.</div>`;
+            return;
+        }
+
+        listEl.innerHTML = '';
+        data.forEach(row => {
+            const isPending = row.points_awarded === null;
+            const card = document.createElement('div');
+            card.className = 'bg-white border border-gray-200 rounded-2xl p-4 space-y-3 shadow-sm';
+
+            const head = document.createElement('div');
+            head.className = 'flex flex-wrap items-center justify-between gap-2';
+            const studentEl = document.createElement('div');
+            studentEl.className = 'text-xs font-black text-slate-900';
+            studentEl.textContent = `${row.student_name || 'طالب'}${row.student_code ? ' — كود: ' + row.student_code : ''}`;
+            const qEl = document.createElement('div');
+            qEl.className = 'text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-100 px-2.5 py-1 rounded-lg';
+            qEl.textContent = `${row.question_text || ''} (${row.points || 0} درجة)`;
+            head.appendChild(studentEl);
+            head.appendChild(qEl);
+
+            const answerBox = document.createElement('p');
+            answerBox.className = 'p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs leading-loose text-slate-700 whitespace-pre-wrap';
+            answerBox.textContent = row.essay_answer || '(لم يكتب إجابة)';
+
+            const gradeRow = document.createElement('div');
+            gradeRow.className = 'flex flex-wrap items-center gap-2';
+
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.min = '0';
+            input.max = String(row.points || 0);
+            input.id = `grade-input-${row.answer_id}`;
+            input.className = 'w-24 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-black text-center focus:border-emerald-500 focus:outline-none';
+            input.value = isPending ? '' : String(row.points_awarded);
+            input.placeholder = `0 - ${row.points || 0}`;
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-[11px] font-black transition-all active:scale-95';
+            saveBtn.innerHTML = isPending ? '<i class="fa-solid fa-check ml-1"></i> اعتماد الدرجة' : '<i class="fa-solid fa-pen ml-1"></i> تعديل الدرجة';
+            saveBtn.onclick = () => gradeEssayAnswer(row.answer_id, row.points || 0);
+
+            const status = document.createElement('span');
+            status.className = isPending
+                ? 'text-[10px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg'
+                : 'text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg';
+            status.textContent = isPending ? 'بانتظار التصحيح' : `مصحّح: ${row.points_awarded} من ${row.points || 0}`;
+
+            gradeRow.appendChild(input);
+            gradeRow.appendChild(saveBtn);
+            gradeRow.appendChild(status);
+
+            card.appendChild(head);
+            card.appendChild(answerBox);
+            card.appendChild(gradeRow);
+            listEl.appendChild(card);
+        });
+    } catch (err) {
+        console.error(err);
+        listEl.innerHTML = `<div class="text-center p-6 text-red-500 font-bold text-xs">حدث خطأ أثناء تحميل الإجابات.</div>`;
+    }
+}
+
+async function gradeEssayAnswer(answerId, maxPoints) {
+    const input = document.getElementById(`grade-input-${answerId}`);
+    const val = parseInt(input.value, 10);
+    if (isNaN(val) || val < 0 || val > maxPoints) {
+        showNotification(`الدرجة لازم تكون رقم بين 0 و ${maxPoints}`, 'error');
+        return;
+    }
+
+    try {
+        const { data, error } = await _supabase.rpc('admin_grade_essay', { p_answer_id: answerId, p_points: val });
+        if (error) throw error;
+        showNotification(`تم اعتماد الدرجة (${data?.points_awarded ?? val} من ${maxPoints}) وتحديث نتيجة الطالب`, 'success');
+        await openGradingExam(currentGradingExamId, currentGradingExamTitle);
+        loadGradingExamsOnly();
+    } catch (err) {
+        console.error(err);
+        showNotification('حدث خطأ أثناء حفظ الدرجة. حاول مرة أخرى.', 'error');
+    }
+}
+
+async function loadGradingExamsOnly() {
+    try {
+        const { data, error } = await _supabase.rpc('admin_essay_exams');
+        if (error || !data) return;
+        const listEl = document.getElementById('grading-exams-list');
+        listEl.innerHTML = '';
+        data.forEach(ex => {
+            const card = document.createElement('div');
+            card.className = 'flex flex-wrap items-center justify-between gap-3 bg-gray-50 border border-gray-100 rounded-2xl p-4';
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+            const title = document.createElement('div');
+            title.className = 'font-black text-slate-900 text-xs sm:text-sm truncate';
+            title.textContent = ex.exam_title || 'امتحان';
+            const meta = document.createElement('div');
+            meta.className = 'text-[10px] text-gray-400 font-bold mt-1';
+            meta.textContent = `${ex.course_title || ''} — ${ex.essay_questions} سؤال مقالي`;
+            info.appendChild(title);
+            info.appendChild(meta);
+            const side = document.createElement('div');
+            side.className = 'flex items-center gap-2 flex-wrap';
+            const badge = document.createElement('span');
+            const pending = ex.pending_count || 0;
+            badge.className = pending > 0
+                ? 'bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-lg text-[10px] font-black'
+                : 'bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-[10px] font-black';
+            badge.textContent = pending > 0 ? `${pending} بانتظار التصحيح` : 'تم تصحيح الكل';
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-[11px] font-black transition-all active:scale-95';
+            openBtn.innerHTML = '<i class="fa-solid fa-pen-to-square ml-1"></i> عرض الإجابات';
+            openBtn.onclick = () => openGradingExam(ex.exam_id, ex.exam_title || 'امتحان');
+            side.appendChild(badge);
+            side.appendChild(openBtn);
+            card.appendChild(info);
+            card.appendChild(side);
+            listEl.appendChild(card);
+        });
+    } catch (err) {
+        console.error(err);
     }
 }
 
