@@ -1288,6 +1288,8 @@ function switchPanel(panelId) {
         loadArchivePanelData();
     } else if (panelId === 'admin') {
         fetchAdminsList();
+    } else if (panelId === 'notification') {
+        fetchNotificationsList();
     } else if (panelId === 'student') {
         populateStageFilterOptions();
         loadAllStudents();

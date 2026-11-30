@@ -26,3 +26,8 @@ CREATE POLICY "Students can insert their own answers" ON public.student_answers
   FOR INSERT TO public WITH CHECK (auth.uid() = student_id);
 
 SELECT pg_notify('pgrst', 'reload schema');
+
+-- Rollback of the admins roster follow-up: restore self-only read
+DROP POLICY IF EXISTS admins_select_admin ON public.admins;
+CREATE POLICY admins_select_own ON public.admins
+  FOR SELECT TO authenticated USING (auth.uid() = id);

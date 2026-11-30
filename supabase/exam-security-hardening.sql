@@ -194,3 +194,9 @@ GRANT EXECUTE ON FUNCTION public.get_exam_review(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_exam_questions(uuid) TO authenticated;
 
 SELECT pg_notify('pgrst', 'reload schema');
+
+-- Follow-up (2026-11-30): admins roster readable by any admin (was self-only,
+-- which broke the admin-management list and the admins stat card)
+DROP POLICY IF EXISTS admins_select_own ON public.admins;
+CREATE POLICY admins_select_admin ON public.admins
+  FOR SELECT TO authenticated USING (is_admin());
