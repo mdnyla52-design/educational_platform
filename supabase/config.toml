@@ -423,3 +423,18 @@ entrypoint = "./functions/get-agora-token/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/get-agora-token/*.html" ]
+
+[functions.lookup-login-email]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/lookup-login-email/index.ts"
+
+[functions.reset-password-self]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/reset-password-self/index.ts"
+
+[functions.redeem-center-code]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/redeem-center-code/index.ts"

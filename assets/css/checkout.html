@@ -606,54 +606,24 @@
 
         async function handleCenterCodeActivation(studentId, courseId, centerCode) {
             const cleanCode = centerCode.trim().toUpperCase();
+            if (!cleanCode) throw new Error('يرجى إدخال كود الشحن.');
 
-            const { data: codeData, error: codeErr } = await _supabase
-                .from('center_codes')
-                .select('*')
-                .eq('code', cleanCode)
-                .maybeSingle();
+            // التفعيل يتم في السيرفر فقط - الأكواد لم تعد مقروءة من المتصفح
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) throw new Error('برجاء تسجيل الدخول أولاً.');
 
-            if (codeErr) {
-                console.error("Error fetching code:", codeErr);
-                throw new Error('حدث خطأ أثناء التحقق من الكود، حاول مرة أخرى.');
-            }
-            
-            if (!codeData) throw new Error('كود السنتر غير صحيح، يرجى إعادة كتابته بدقة.');
-            if (codeData.is_used === true) throw new Error('هذا الكود تم استخدامه مسبقاً من قِبل طالب آخر!');
-            if (Number(codeData.course_id) !== Number(courseId)) throw new Error('هذا الكود غير مخصص لهذا الكورس، يرجى التأكد من الكورس المحدد.');
+            const resp = await fetch(`${SUPABASE_URL}/functions/v1/redeem-center-code`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${session.access_token}`
+                },
+                body: JSON.stringify({ course_id: Number(courseId), code: cleanCode })
+            });
 
-            const { data: updatedCodes, error: updateErr } = await _supabase
-                .from('center_codes')
-                .update({ is_used: true })
-                .eq('id', codeData.id)
-                .select(); 
-
-            if (updateErr) {
-                console.error("Database Update Error:", updateErr);
-                throw new Error('فشل تحديث الكود في السيرفر، يرجى المحاولة لاحقاً.');
-            }
-
-            if (!updatedCodes || updatedCodes.length === 0) {
-                throw new Error('فشل شحن كود التفعيل، قد يكون تم استخدامه في نفس اللحظة.');
-            }
-
-            const { error: subErr } = await _supabase
-                .from('course_subscriptions')
-                .insert({
-                    student_id: studentId,
-                    course_id: Number(courseId),
-                    status: 'active'
-                });
-
-            if (subErr) {
-                await _supabase
-                    .from('center_codes')
-                    .update({ is_used: false })
-                    .eq('id', codeData.id);
-                
-                console.error("Subscription Insertion Error:", subErr);
-                throw new Error('فشل تفعيل الكورس، يرجى التواصل مع الدعم الفني فوراً لحل المشكلة.');
-            }
+            const result = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(result.error || 'حدث خطأ أثناء تفعيل الكود، حاول مرة أخرى.');
 
             showNotification('🎉 تم شحن الكارت وتفعيل الكورس لك بنجاح! بالتوفيق يا بطل.', 'success');
             setTimeout(() => window.location.href = 'student-dashboard.html', 1500);

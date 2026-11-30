@@ -264,20 +264,26 @@
             button.innerHTML = `<i class="fa-solid fa-circle-notch animate-spin text-sm sm:text-lg"></i> <span>جاري فحص الحساب...</span>`;
 
             try {
-                // البحث عن الحساب باستخدام (البريد الإلكتروني) أو (رقم الطالب) أو (رقم ولي الأمر)
-                const { data: matchedProfiles, error: checkError } = await supabaseClient
-                    .from('profiles')
-                    .select('email')
-                    .or(`email.eq.${identifier},student_phone.eq.${identifier},parent_phone.eq.${identifier}`);
+                // البحث عن الحساب عبر دالة السيرفر الآمنة (جدول الطلاب لم يعد مكشوفاً للمتصفح)
+                const lookupResp = await fetch(`${SUPABASE_URL}/functions/v1/lookup-login-email`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
+                    body: JSON.stringify({ identifier })
+                });
 
-                if (checkError) throw checkError;
+                if (lookupResp.status === 429) {
+                    showNotification('محاولات كثيرة جداً. انتظر قليلاً وحاول مرة أخرى.', 'warning');
+                    return;
+                }
 
-                if (!matchedProfiles || matchedProfiles.length === 0) {
+                if (lookupResp.status === 404) {
                     showNotification('هذا الحساب غير مسجل في المنصة. تأكد من إدخال البيانات الصحيحة أو أنشئ حسابك الآن.', 'error');
                     return;
                 }
 
-                const targetEmail = matchedProfiles[0].email;
+                if (!lookupResp.ok) throw new Error('فشل الاتصال بالخادم أثناء فحص الحساب.');
+
+                const { email: targetEmail } = await lookupResp.json();
                 button.innerHTML = `<i class="fa-solid fa-circle-notch animate-spin text-sm sm:text-lg"></i> <span>جاري الدخول...</span>`;
 
                 const { data: authData, error: authError } = await supabaseClient.auth.signInWithPassword({
