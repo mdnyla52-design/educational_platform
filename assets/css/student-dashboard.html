@@ -681,7 +681,7 @@
                     supabaseClient.from('notifications').select('message, created_at').or(`student_id.eq.${user.id},student_id.is.null`).order('created_at', { ascending: false }),
                     
                     // جلب أعلى 10 طلاب عبر دالة آمنة تعرض الأسماء والنقاط فقط (بدون كشف بيانات الطلاب)
-                    supabaseClient.rpc('get_leaderboard', { p_stage: studentStage || null })
+                    supabaseClient.rpc('get_leaderboard', { p_stage: formatStage(studentStage) || null })
                 ]);
 
                 const allCourses = allCoursesResponse?.data || [];
