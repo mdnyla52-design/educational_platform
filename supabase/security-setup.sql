@@ -31,6 +31,31 @@ grant all on public.reset_logs to service_role;
 
 -- ==================== المرحلة 2 ====================
 
+
+-- دوال مساعدة (اتعملت قبل قفل السياسات)
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer
+set search_path = public
+as $$
+  select exists(select 1 from public.admins where id = auth.uid());
+$$;
+grant execute on function public.is_admin() to authenticated;
+
+-- لوحة الشرف: أعلى 10 طلاب بأعمدة آمنة فقط (بدون هواتف أو إيميلات)
+create or replace function public.get_leaderboard(p_stage text default null)
+returns table(id uuid, full_name text, weekly_points integer, total_points integer)
+language sql stable security definer
+set search_path = public
+as $$
+  select p.id, p.full_name, p.weekly_points, p.total_points
+  from public.profiles p
+  where (p_stage is null or p.stage = p_stage)
+  order by p.weekly_points desc
+  limit 10;
+$$;
+grant execute on function public.get_leaderboard(text) to authenticated;
+
 -- ===== DROP old overly-permissive policies =====
 drop policy if exists "Allow full access to authenticated users" on public.admins;
 drop policy if exists "Enable read access for all users" on public.profiles;
