@@ -32,7 +32,7 @@ SET search_path = public
 AS $$
 DECLARE
   v_student uuid := auth.uid();
-  v_course_id uuid;
+  v_course_id bigint;
   v_total int;
   v_correct int := 0;
   v_score int;
