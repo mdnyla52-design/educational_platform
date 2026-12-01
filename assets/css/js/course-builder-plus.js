@@ -86,13 +86,121 @@
     return m;
   }
 
+
+  /* ================= 2.5) استيراد من ملف (Word / PDF / صورة) ================= */
+  var LIBS = {
+    mammoth: 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js',
+    pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+    pdfworker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+    tesseract: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js'
+  };
+  var loaded = {};
+  function loadScript(key) {
+    if (loaded[key]) return loaded[key];
+    loaded[key] = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = LIBS[key]; sc.onload = res;
+      sc.onerror = function () { delete loaded[key]; rej(new Error('تعذر تحميل أداة القراءة، تأكد من النت')); };
+      document.head.appendChild(sc);
+    });
+    return loaded[key];
+  }
+  function cleanText(t) {
+    return String(t || '').normalize('NFKC').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n');
+  }
+  var AR_LET = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+
+  // Word: نحوّل لـ HTML عشان نحافظ على القوائم المرقمة (الخيارات غالبًا بتبقى قائمة تلقائية)
+  async function readDocx(file) {
+    await loadScript('mammoth');
+    var buf = await file.arrayBuffer();
+    var r = await mammoth.convertToHtml({ arrayBuffer: buf });
+    var doc = new DOMParser().parseFromString('<div id="r">' + r.value + '</div>', 'text/html').getElementById('r');
+    var lines = [], prevPara = false;
+    function liText(li) { var c = li.cloneNode(true); [].forEach.call(c.querySelectorAll('ol,ul'), function (x) { x.remove(); }); return c.textContent.trim(); }
+    function list(el, asOptions) {
+      [].forEach.call(el.children, function (li, i) {
+        if (li.tagName !== 'LI') return;
+        var t = liText(li);
+        if (asOptions) lines.push((AR_LET[i] || (i + 1)) + ') ' + t); else if (t) lines.push('س: ' + t);
+        [].forEach.call(li.children, function (n) { if (n.tagName === 'OL' || n.tagName === 'UL') list(n, true); });
+      });
+    }
+    [].forEach.call(doc.children, function (el) {
+      if (el.tagName === 'OL' || el.tagName === 'UL') { list(el, prevPara); prevPara = false; lines.push(''); }
+      else if (el.tagName === 'TABLE') { lines.push(el.textContent.trim()); prevPara = false; }
+      else { var t = el.textContent.trim(); if (t) { lines.push(t); prevPara = true; } else { lines.push(''); prevPara = false; } }
+    });
+    return { text: cleanText(lines.join('\n')), note: 'ملف Word: القراءة دقيقة لو الأسئلة مكتوبة كنص. الجداول والصور جوه الملف مش بتتقرأ.' };
+  }
+
+  async function ocrCanvas(canvas, onStatus) {
+    await loadScript('tesseract');
+    onStatus('تشغيل OCR عربي (أول مرة بينزّل ملفات اللغة وممكن ياخد دقيقة)...');
+    var r = await Tesseract.recognize(canvas, 'ara', { logger: function (m) { if (m.status === 'recognizing text') onStatus('جاري قراءة الصورة... ' + Math.round((m.progress || 0) * 100) + '%'); } });
+    return r.data.text || '';
+  }
+  async function imageToCanvas(file) {
+    var bmp = await createImageBitmap(file);
+    var max = 2200, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    var c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    var d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+    for (var i = 0; i < a.length; i += 4) { var y = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; y = y > 170 ? 255 : (y < 90 ? 0 : y); a[i] = a[i + 1] = a[i + 2] = y; }
+    g.putImageData(d, 0, 0); return c;
+  }
+  async function readImage(file, onStatus) {
+    var c = await imageToCanvas(file);
+    var t = await ocrCanvas(c, onStatus);
+    return { text: cleanText(t), note: 'صورة: قراءة تقريبية (OCR). راجع كل سؤال، خصوصًا التشكيل والحروف المتشابهة.', approx: true };
+  }
+  async function readPdf(file, onStatus) {
+    await loadScript('pdfjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfworker;
+    var pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    var out = [], ocrPages = 0;
+    for (var n = 1; n <= pdf.numPages; n++) {
+      onStatus('قراءة صفحة ' + n + ' من ' + pdf.numPages + '...');
+      var page = await pdf.getPage(n), tc = await page.getTextContent(), lines = [], cur = '', lastY = null;
+      tc.items.forEach(function (it) {
+        if (!it.str && !it.hasEOL) return;
+        var y = it.transform ? Math.round(it.transform[5]) : 0;
+        if (lastY !== null && Math.abs(y - lastY) > 3 && cur) { lines.push(cur); cur = ''; }
+        cur += it.str; lastY = y;
+        if (it.hasEOL && cur) { lines.push(cur); cur = ''; }
+      });
+      if (cur) lines.push(cur);
+      var txt = lines.join('\n');
+      if (txt.replace(/\s/g, '').length < 20) {
+        var vp = page.getViewport({ scale: 2.2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: vp }).promise;
+        txt = await ocrCanvas(c, onStatus); ocrPages++;
+      }
+      out.push(txt);
+    }
+    return { text: cleanText(out.join('\n\n')), approx: ocrPages > 0,
+      note: ocrPages ? ('PDF ممسوح ضوئيًا: ' + ocrPages + ' صفحة اتقرأت بـ OCR (تقريبي).') : 'PDF نصي: القراءة غالبًا دقيقة، بس لو الحروف العربي طلعت مقطعة أو مقلوبة فده من طريقة تصدير الملف، استخدم نسخ ولصق أو ملف Word.' };
+  }
+  async function extractFromFile(file, onStatus) {
+    var n = (file.name || '').toLowerCase();
+    if (/\.docx$/.test(n)) return readDocx(file);
+    if (/\.doc$/.test(n)) throw new Error('صيغة .doc القديمة مش مدعومة، احفظ الملف كـ .docx من Word');
+    if (/\.pdf$/.test(n) || file.type === 'application/pdf') return readPdf(file, onStatus);
+    if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|bmp)$/.test(n)) return readImage(file, onStatus);
+    throw new Error('نوع الملف مش مدعوم (Word أو PDF أو صورة)');
+  }
+  window.__extractFromFile = extractFromFile;
+
   var EXAMPLE = 'س: ما هو الفاعل في جملة "جاء الطالب"؟\nأ) جاء\nب) *الطالب\nج) الجملة كلها\n\nس: اذكر مثالا على اسم المفعول\nأ) مكتوب\nب) كاتب\nج) كتابة\nالإجابة: أ\n\nسؤال مقالي بدون خيارات يتحول لمقالي تلقائيا';
 
   function openBulkPaste(container) {
     var m = ensureModal('bulk-paste-modal',
       '<div class="flex justify-between items-center"><h3 class="font-black text-slate-900 text-sm">لصق أسئلة كتير مرة واحدة</h3><button id="bp-x" class="text-gray-400 text-lg px-2">✕</button></div>' +
       '<p class="text-[11px] font-semibold text-gray-500 leading-6">الصق الأسئلة بأي ترتيب: السؤال في سطر (يبدأ بـ س: أو رقم)، وكل خيار في سطر (أ) ب) ج) د))، وحط * قبل الخيار الصحيح، أو اكتب سطر "الإجابة: ب". سؤال من غير خيارات بيبقى مقالي.</p>' +
-      '<button id="bp-ex" type="button" class="text-[11px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">حط مثال</button>' +
+      '<div class="flex flex-wrap gap-2"><button id="bp-ex" type="button" class="text-[11px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">حط مثال</button>' +
+      '<button id="bp-file" type="button" class="text-[11px] font-black text-sky-700 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-file-arrow-up"></i> رفع ملف (Word / PDF / صورة)</button>' +
+      '<input id="bp-file-in" type="file" accept=".docx,.pdf,image/*" class="hidden"></div>' +
+      '<div id="bp-status" class="hidden text-[11px] font-bold rounded-xl p-2.5"></div>' +
       '<textarea id="bp-text" rows="10" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs font-semibold leading-6" placeholder="الصق الأسئلة هنا..."></textarea>' +
       '<div class="flex items-center gap-2"><label class="text-[11px] font-bold text-gray-600">درجة كل سؤال</label><input id="bp-pts" type="number" min="1" value="1" class="w-16 px-2 py-1.5 border border-gray-200 rounded-lg text-xs font-bold"></div>' +
       '<div id="bp-prev" class="text-[11px] font-bold text-gray-500 bg-gray-50 rounded-xl p-3 max-h-40 overflow-y-auto">لسه ما فيش أسئلة.</div>' +
@@ -110,6 +218,20 @@
     ta.oninput = refresh; pts.oninput = refresh;
     m.querySelector('#bp-x').onclick = function () { m.remove(); };
     m.querySelector('#bp-ex').onclick = function () { ta.value = EXAMPLE; refresh(); };
+    var stEl = m.querySelector('#bp-status'), fin = m.querySelector('#bp-file-in');
+    function status(t, cls) { stEl.className = 'text-[11px] font-bold rounded-xl p-2.5 ' + (cls || 'bg-sky-50 text-sky-800'); stEl.textContent = t; }
+    m.querySelector('#bp-file').onclick = function () { fin.click(); };
+    fin.onchange = async function () {
+      var f = fin.files[0]; if (!f) return;
+      status('جاري قراءة الملف...');
+      try {
+        var r = await extractFromFile(f, function (t) { status(t); });
+        ta.value = r.text; refresh();
+        if (!cur.length) status('اتقرأ الملف لكن مفيش أسئلة اتعرّفت. راجع النص تحت وعدّل الصياغة (س: / أ) ب) ج)) أو الصق الأسئلة بإيدك.', 'bg-amber-50 text-amber-800');
+        else status('✔️ ' + r.note + ' راجع النص والأسئلة تحت قبل الإضافة. مفيش حاجة بتتحفظ لحد ما تضغط "إضافة".', r.approx ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800');
+      } catch (err) { console.error(err); status('تعذر قراءة الملف: ' + err.message, 'bg-red-50 text-red-700'); }
+      fin.value = '';
+    };
     m.querySelector('#bp-add').onclick = function () {
       if (!cur.length) { showNotification('الصق الأسئلة الأول', 'error'); return; }
       var skipEmpty = container.querySelectorAll('.question-block');
