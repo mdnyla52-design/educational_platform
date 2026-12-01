@@ -534,6 +534,7 @@ button, input, select, textarea {
 <button id="tab-archive-btn" onclick="switchPanel('archive')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
 <i class="fa-solid fa-box-archive text-amber-500"></i> الأرشيف الأكاديمي
 </button>
+<button id="tab-compete-btn" onclick="switchPanel('compete')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95"><i class="fa-solid fa-trophy"></i> المنافسة</button>
 <button id="tab-watch-btn" onclick="switchPanel('watch')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
 <i class="fa-solid fa-chart-line text-emerald-500"></i> متابعة المشاهدة
 </button>
@@ -986,6 +987,8 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
 </div>
 
 <!-- لوحة متابعة المشاهدة -->
+<div id="panel-compete" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up"></div>
+
 <div id="panel-watch" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up">
     <div class="border-b border-gray-100 pb-4">
         <h2 class="text-base sm:text-lg font-black text-slate-950 flex items-center gap-2"><i class="fa-solid fa-chart-line text-emerald-500"></i> متابعة مشاهدة الطلاب</h2>
@@ -1021,8 +1024,9 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
         </button>
     </div>
 
-    <!-- قسم أرشفة لوحة الشرف للأوائل -->
-    <div class="space-y-4 bg-slate-900 text-white p-5 sm:p-6 rounded-3xl border border-slate-800 shadow-xl">
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs font-bold text-amber-800">🏆 أرشفة أوائل الأسبوع والشهادات اتنقلت لقسم <button onclick="switchPanel('compete')" class="underline font-black">المنافسة</button>.</div>
+<!-- قسم أرشفة لوحة الشرف للأوائل -->
+    <div class="hidden space-y-4 bg-slate-900 text-white p-5 sm:p-6 rounded-3xl border border-slate-800 shadow-xl">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-4">
             <div>
                 <h3 class="text-sm sm:text-base font-black text-amber-400 flex items-center gap-2">
@@ -1056,7 +1060,7 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
     </div>
 
     <!-- قسم الشهادات الصادرة -->
-    <div class="space-y-4 bg-slate-900 text-white p-5 sm:p-6 rounded-3xl border border-slate-800 shadow-xl">
+    <div class="hidden space-y-4 bg-slate-900 text-white p-5 sm:p-6 rounded-3xl border border-slate-800 shadow-xl">
         <div class="border-b border-slate-800 pb-4">
             <h3 class="text-sm sm:text-base font-black text-amber-400 flex items-center gap-2"><i class="fa-solid fa-award"></i> الشهادات الصادرة (المراكز 1 و2 و3)</h3>
             <p class="text-[11px] text-slate-400 font-bold mt-1">بتتصدر أوتوماتيك عند أرشفة الأسبوع. تقدر تعرض الشهادة وتطبعها، أو تلغيها لو في خطأ (الطالب مش هيشوفها وصفحة التحقق هتبين إنها ملغاة).</p>
@@ -1375,7 +1379,7 @@ function showNotification(message, type = 'success') {
 // إدارة التنقل بين اللوحات الرئيسية (Switch Panels)
 // ==========================================
 function switchPanel(panelId) {
-    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'watch', 'live'];
+    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'compete', 'watch', 'live'];
     panels.forEach(id => {
         const p = document.getElementById(`panel-${id}`);
         const btn = document.getElementById(`tab-${id}-btn`);
@@ -1404,6 +1408,8 @@ function switchPanel(panelId) {
         loadLiveRoomData();
     } else if (panelId === 'archive') {
         loadArchivePanelData();
+    } else if (panelId === 'compete') {
+        loadCompetePanel();
     } else if (panelId === 'watch') {
         loadWatchPanel();
     } else if (panelId === 'admin') {
@@ -4501,6 +4507,7 @@ async function clearChatScreen() {
 <script src="js/admin-parent-link.js"></script>
 <script src="js/course-cert.js"></script>
 <script src="js/admin-course-certs.js"></script>
+<script src="js/admin-compete.js"></script>
 <script src="js/chat-link.js"></script>
 <script src="js/push-subscribe.js"></script>
 <script src="js/admin-push.js"></script>

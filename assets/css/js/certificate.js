@@ -10,6 +10,17 @@
   var STAGES = { prep1: 'الصف الأول الإعدادي', prep2: 'الصف الثاني الإعدادي', prep3: 'الصف الثالث الإعدادي',
     sec1: 'الصف الأول الثانوي', sec2: 'الصف الثاني الثانوي', sec3: 'الصف الثالث الثانوي' };
 
+  var BASE = (function () { try { var u = document.currentScript && document.currentScript.src; return u ? u.replace(/[^\/]*$/, '') : 'js/'; } catch (e) { return 'js/'; } })();
+  (function () { if (typeof qrcode === 'undefined') { var t = document.createElement('script'); t.src = BASE + 'qrcode.min.js'; document.head.appendChild(t); } })();
+  function qr(no) {
+    try {
+      if (typeof qrcode === 'undefined' || !no) return '';
+      var q = qrcode(0, 'M'); q.addData(location.origin + '/verify-certificate.html?no=' + encodeURIComponent(no)); q.make();
+      return '<div class="qrbox">' + q.createSvgTag({ scalable: true, margin: 0 }) + '</div>';
+    } catch (e) { return ''; }
+  }
+  window.CertQR = qr;
+
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
   function stageName(s) { var k = String(s || '').trim(); return STAGES[k.toLowerCase()] || k; }
   function fmtDate(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); }
@@ -45,6 +56,7 @@
   '.cert .meta{text-align:center}' +
   '.cert .meta .no{direction:ltr;unicode-bidi:embed;font-family:"Cairo",sans-serif;font-weight:700;font-size:15px;letter-spacing:1px;color:#0b3d2e;margin-top:3px}' +
   '.cert .seal{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:170px;height:190px}' +
+  '.cert .qrbox{width:62px;height:62px;margin:0 auto 4px;padding:3px;background:#fff;border:1px solid #c9a24a}.cert .qrbox svg{width:100%;height:100%;display:block}' +
   '.cert .vf{direction:ltr;font-family:"Cairo",sans-serif;font-size:9.5px;color:#8a8470;margin-top:4px;white-space:nowrap}' +
   '.cert .verify{position:absolute;left:0;right:0;bottom:-30px;font-family:"Cairo",sans-serif;font-size:10.5px;color:#8a8470;text-align:center;direction:ltr}' +
   '#cert-overlay{position:fixed;inset:0;z-index:99999;background:rgba(8,20,16,.93);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:auto;padding:12px;font-family:"Cairo",sans-serif}' +
@@ -103,7 +115,7 @@
         '<div class="body">تقديرًا للتفوق والاجتهاد، وعن احتلال <strong>المركز ' + r.name + '</strong> في لوحة شرف الأبطال لمرحلة <strong>' + esc(stageName(c.stage)) + '</strong> عن الأسبوع <strong>' + num(c.week_number) + '</strong> لعام <strong>' + String(c.year).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }) + '</strong> بمجموع <strong>' + num(c.weekly_points) + '</strong> نقطة.<br>نتمنى لكم دوام التوفيق والنجاح.</div>' +
         '<div class="foot">' +
           '<div class="sig"><div class="sn">' + TEACHER + '</div><div class="line"></div><div class="role">إدارة المنصة</div></div>' +
-          '<div class="meta"><div>تاريخ الإصدار: ' + fmtDate(c.issued_at) + '</div><div class="no">' + esc(c.cert_no) + '</div><div class="vf">للتحقق من الشهادة: ' + esc(location.host || 'educational-platform-eta-one.vercel.app') + '/verify-certificate.html</div></div>' +
+          '<div class="meta">' + qr(c.cert_no) + '<div>تاريخ الإصدار: ' + fmtDate(c.issued_at) + '</div><div class="no">' + esc(c.cert_no) + '</div><div class="vf">للتحقق من الشهادة: ' + esc(location.host || 'educational-platform-eta-one.vercel.app') + '/verify-certificate.html</div></div>' +
         '</div>' +
       '</div>' +
       seal(c.rank, uid) +

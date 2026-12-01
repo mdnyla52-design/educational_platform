@@ -22,7 +22,7 @@
       '<div class="lead">تشهد إدارة ' + PLATFORM + ' بأن الطالب / الطالبة</div><div class="name" style="font-size:' + fs + 'px">' + nm + '</div>' +
       '<div class="body">قد أتمّ بنجاح جميع محاضرات وامتحانات كورس <strong>«' + esc(c.course_title) + '»</strong>' + (c.stage ? ' لمرحلة <strong>' + esc(window.Cert ? Cert.stageName(c.stage) : c.stage) + '</strong>' : '') + '، بمتوسط درجات <strong>' + (c.avg_score || 0) + '%</strong>. نسأل الله له التوفيق والسداد.</div>' +
       '<div class="foot"><div class="sig"><div class="sn">' + TEACHER + '</div><div class="line"></div><div class="role">إدارة المنصة</div></div>' +
-      '<div class="meta"><div>تاريخ الإصدار: ' + fmtDate(c.issued_at) + '</div><div class="no">' + esc(c.cert_no) + '</div><div class="vf">للتحقق: ' + esc(location.host) + '/verify-certificate.html</div></div></div></div>' + seal() + '</div>';
+      '<div class="meta">' + (window.CertQR ? CertQR(c.cert_no) : '') + '<div>تاريخ الإصدار: ' + fmtDate(c.issued_at) + '</div><div class="no">' + esc(c.cert_no) + '</div><div class="vf">للتحقق: ' + esc(location.host) + '/verify-certificate.html</div></div></div></div>' + seal() + '</div>';
   }
   function close() { var o = document.getElementById('cert-overlay'); if (o) o.remove(); window.removeEventListener('resize', fit); }
   function fit() {
