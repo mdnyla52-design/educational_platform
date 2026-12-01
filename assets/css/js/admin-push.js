@@ -1,3 +1,4 @@
+(function(){if(document.getElementById('fab-css'))return;var s=document.createElement('style');s.id='fab-css';s.textContent='@media(max-width:640px){#chat-fab,#push-fab,#ap-fab{padding:0!important;width:46px;height:46px;display:flex!important;align-items:center;justify-content:center;font-size:21px!important;border-radius:50%!important;opacity:.93}.fab-lbl{display:none}}';document.head.appendChild(s);})();
 (function(){
   var URL_='https://qevjftfnxcelrlsunagq.supabase.co/functions/v1/push';
   var STAGES=['الصف الأول الإعدادي','الصف الثاني الإعدادي','الصف الثالث الإعدادي','الصف الأول الثانوي','الصف الثاني الثانوي','الصف الثالث الثانوي'];
@@ -43,7 +44,7 @@
     };
   }
   window.addEventListener('load',function(){
-    var b=document.createElement('button'); b.textContent='🔔 إشعار'; b.id='ap-fab';
+    var b=document.createElement('button'); b.innerHTML='<span>📢</span><span class="fab-lbl"> إشعار</span>';b.setAttribute('aria-label','إرسال إشعار'); b.id='ap-fab';
     b.style.cssText='position:fixed;left:14px;bottom:130px;z-index:9990;background:#b45309;color:#fff;border:0;border-radius:999px;padding:10px 16px;font:700 13px Cairo,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25)';
     b.onclick=open; document.body.appendChild(b);
   });
