@@ -137,15 +137,20 @@
     await loadScript('tesseract');
     onStatus('تشغيل OCR عربي (أول مرة بينزّل ملفات اللغة وممكن ياخد دقيقة)...');
     var r = await Tesseract.recognize(canvas, 'ara', { logger: function (m) { if (m.status === 'recognizing text') onStatus('جاري قراءة الصورة... ' + Math.round((m.progress || 0) * 100) + '%'); } });
+    var low = [];
+    (r.data.words || []).forEach(function (w) { if (w.text && w.text.length > 1 && w.confidence < 72 && !/^[\s\d\W]+$/.test(w.text) && low.indexOf(w.text) < 0) low.push(w.text); });
+    LAST.low = (LAST.low || []).concat(low);
+    try { LAST.images = (LAST.images || []).concat([canvas.toDataURL('image/jpeg', 0.7)]); } catch (e) { }
     return r.data.text || '';
   }
+  var LAST = {};
   async function imageToCanvas(file) {
     var bmp = await createImageBitmap(file);
     var max = 2200, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
     var c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
     var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
     var d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-    for (var i = 0; i < a.length; i += 4) { var y = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; y = y > 170 ? 255 : (y < 90 ? 0 : y); a[i] = a[i + 1] = a[i + 2] = y; }
+    for (var i = 0; i < a.length; i += 4) { var y = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; y = (y - 128) * 1.35 + 128 + 10; y = y > 235 ? 255 : (y < 70 ? 0 : y); a[i] = a[i + 1] = a[i + 2] = y; }
     g.putImageData(d, 0, 0); return c;
   }
   async function readImage(file, onStatus) {
@@ -182,6 +187,7 @@
       note: ocrPages ? ('PDF ممسوح ضوئيًا: ' + ocrPages + ' صفحة اتقرأت بـ OCR (تقريبي).') : 'PDF نصي: القراءة غالبًا دقيقة، بس لو الحروف العربي طلعت مقطعة أو مقلوبة فده من طريقة تصدير الملف، استخدم نسخ ولصق أو ملف Word.' };
   }
   async function extractFromFile(file, onStatus) {
+    LAST = {};
     var n = (file.name || '').toLowerCase();
     if (/\.docx$/.test(n)) return readDocx(file);
     if (/\.doc$/.test(n)) throw new Error('صيغة .doc القديمة مش مدعومة، احفظ الملف كـ .docx من Word');
@@ -189,7 +195,7 @@
     if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|bmp)$/.test(n)) return readImage(file, onStatus);
     throw new Error('نوع الملف مش مدعوم (Word أو PDF أو صورة)');
   }
-  window.__extractFromFile = extractFromFile;
+  window.__extractFromFile = extractFromFile; window.__lastExtract = function () { return LAST; };
 
   var EXAMPLE = 'س: ما هو الفاعل في جملة "جاء الطالب"؟\nأ) جاء\nب) *الطالب\nج) الجملة كلها\n\nس: اذكر مثالا على اسم المفعول\nأ) مكتوب\nب) كاتب\nج) كتابة\nالإجابة: أ\n\nسؤال مقالي بدون خيارات يتحول لمقالي تلقائيا';
 
@@ -200,6 +206,7 @@
       '<div class="flex flex-wrap gap-2"><button id="bp-ex" type="button" class="text-[11px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">حط مثال</button>' +
       '<button id="bp-file" type="button" class="text-[11px] font-black text-sky-700 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-file-arrow-up"></i> رفع ملف (Word / PDF / صورة)</button>' +
       '<input id="bp-file-in" type="file" accept=".docx,.pdf,image/*" class="hidden"></div>' +
+      '<div id="bp-side" class="hidden space-y-2"><div class="flex justify-between items-center"><span class="text-[11px] font-black text-gray-600">الصورة الأصلية للمقارنة (دوس عليها للتكبير)</span><button id="bp-sidex" type="button" class="text-[11px] text-gray-400 font-bold">إخفاء</button></div><div id="bp-imgs" class="max-h-56 overflow-auto rounded-xl border border-gray-200 bg-gray-50"></div><div id="bp-low" class="hidden"></div></div>' +
       '<div id="bp-status" class="hidden text-[11px] font-bold rounded-xl p-2.5"></div>' +
       '<textarea id="bp-text" rows="10" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs font-semibold leading-6" placeholder="الصق الأسئلة هنا..."></textarea>' +
       '<div class="flex items-center gap-2"><label class="text-[11px] font-bold text-gray-600">درجة كل سؤال</label><input id="bp-pts" type="number" min="1" value="1" class="w-16 px-2 py-1.5 border border-gray-200 rounded-lg text-xs font-bold"></div>' +
@@ -220,13 +227,35 @@
     m.querySelector('#bp-ex').onclick = function () { ta.value = EXAMPLE; refresh(); };
     var stEl = m.querySelector('#bp-status'), fin = m.querySelector('#bp-file-in');
     function status(t, cls) { stEl.className = 'text-[11px] font-bold rounded-xl p-2.5 ' + (cls || 'bg-sky-50 text-sky-800'); stEl.textContent = t; }
+    function showSide(x) {
+      var side = m.querySelector('#bp-side'), box = m.querySelector('#bp-imgs'), low = m.querySelector('#bp-low');
+      box.innerHTML = ''; low.innerHTML = '';
+      if (!x.images || !x.images.length) { side.classList.add('hidden'); return; }
+      side.classList.remove('hidden');
+      x.images.forEach(function (u) {
+        var im = document.createElement('img'); im.src = u; im.style.cssText = 'width:100%;cursor:zoom-in;display:block';
+        im.onclick = function () { var z = im.style.width === '100%'; im.style.width = z ? '260%' : '100%'; im.style.cursor = z ? 'zoom-out' : 'zoom-in'; };
+        box.appendChild(im);
+      });
+      if (x.low && x.low.length) {
+        low.className = 'text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5';
+        low.innerHTML = 'كلمات القراءة فيها مش متأكدة (دوس على الكلمة تلاقيها في النص): ';
+        x.low.slice(0, 40).forEach(function (w) {
+          var b = document.createElement('button'); b.type = 'button'; b.textContent = w;
+          b.className = 'inline-block m-0.5 px-2 py-0.5 bg-white border border-amber-300 rounded-lg text-[11px] font-black';
+          b.onclick = function () { var i = ta.value.indexOf(w); if (i >= 0) { ta.focus(); ta.setSelectionRange(i, i + w.length); } };
+          low.appendChild(b);
+        });
+      }
+    }
+    m.querySelector('#bp-sidex').onclick = function () { m.querySelector('#bp-side').classList.add('hidden'); };
     m.querySelector('#bp-file').onclick = function () { fin.click(); };
     fin.onchange = async function () {
       var f = fin.files[0]; if (!f) return;
       status('جاري قراءة الملف...');
       try {
         var r = await extractFromFile(f, function (t) { status(t); });
-        ta.value = r.text; refresh();
+        ta.value = r.text; refresh(); showSide(window.__lastExtract());
         if (!cur.length) status('اتقرأ الملف لكن مفيش أسئلة اتعرّفت. راجع النص تحت وعدّل الصياغة (س: / أ) ب) ج)) أو الصق الأسئلة بإيدك.', 'bg-amber-50 text-amber-800');
         else status('✔️ ' + r.note + ' راجع النص والأسئلة تحت قبل الإضافة. مفيش حاجة بتتحفظ لحد ما تضغط "إضافة".', r.approx ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800');
       } catch (err) { console.error(err); status('تعذر قراءة الملف: ' + err.message, 'bg-red-50 text-red-700'); }
