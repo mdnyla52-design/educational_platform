@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>التحقق من الشهادة | منصة العلم والإيمان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Cairo',sans-serif;background:#0b3d2e;color:#1d2b25;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.box{background:#fffaf0;border:3px solid #b88a1e;border-radius:20px;max-width:460px;width:100%;padding:28px 22px;text-align:center}
+h1{font-size:20px;color:#0b3d2e;margin:0 0 4px}p.s{color:#6a6a5a;font-size:13px;margin:0 0 18px}
+input{width:100%;box-sizing:border-box;padding:12px;border:1.5px solid #c9a24a;border-radius:12px;font-size:16px;text-align:center;direction:ltr;font-family:'Cairo'}
+button{margin-top:10px;width:100%;padding:12px;border:0;border-radius:12px;background:linear-gradient(135deg,#f3d77a,#c9a02a);font-weight:900;font-size:15px;cursor:pointer;font-family:'Cairo'}
+#res{margin-top:18px;font-weight:700;font-size:14px;line-height:1.9}
+.ok{color:#0b6b3f}.bad{color:#b42318}
+</style></head>
+<body><div class="box">
+<div style="font-size:34px">🏆</div>
+<h1>التحقق من شهادة التفوق</h1><p class="s">منصة العلم والإيمان</p>
+<input id="no" placeholder="ELM-202649-A1B2C3" autocomplete="off">
+<button id="go" type="button">تحقق</button>
+<div id="res"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="js/certificate.js"></script>
+<script>
+const sb = window.supabase.createClient('https://qevjftfnxcelrlsunagq.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884');
+const res = document.getElementById('res');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+async function check(){
+  const no = document.getElementById('no').value.trim();
+  if(!no){res.innerHTML='';return;}
+  res.textContent='جاري التحقق...';
+  const {data,error} = await sb.rpc('verify_certificate',{p_no:no});
+  if(error){res.innerHTML='<span class="bad">تعذر التحقق حاليًا، حاول مرة تانية.</span>';return;}
+  const c = data && data[0];
+  if(!c){res.innerHTML='<span class="bad">❌ رقم الشهادة غير موجود.</span>';return;}
+  if(c.revoked){res.innerHTML='<span class="bad">⚠️ الشهادة دي ملغاة.</span>';return;}
+  res.innerHTML='<span class="ok">✅ شهادة صحيحة</span><br>الاسم: <b>'+esc(c.student_name)+'</b><br>المركز: <b>'+Cert.rankName(c.rank)+'</b> — '+esc(Cert.stageName(c.stage))+'<br>الأسبوع '+c.week_number+' / '+c.year+' — '+c.weekly_points+' نقطة';
+}
+document.getElementById('go').onclick=check;
+document.getElementById('no').addEventListener('keydown',e=>{if(e.key==='Enter')check();});
+const q=new URLSearchParams(location.search).get('no'); if(q){document.getElementById('no').value=q;check();}
+</script></body></html>

@@ -572,6 +572,23 @@
                     </div>
                 </div>
 
+                <!-- 🏆 شهاداتي وأوسمتي -->
+                <div class="rounded-3xl border border-amber-200/70 shadow-sm p-6 space-y-4 bg-gradient-to-b from-[#fffaf0] to-white">
+                    <h3 class="font-black text-slate-800 flex items-center justify-center gap-2 text-base border-b border-amber-100 pb-3">
+                        <span class="text-amber-500 text-lg">🏆</span>
+                        <span>شهاداتي وأوسمتي</span>
+                    </h3>
+                    <div id="honors-summary" class="grid grid-cols-3 gap-2 text-center">
+                        <div class="rounded-2xl bg-amber-50 border border-amber-200 py-2"><div class="text-lg">🥇</div><div id="honor-gold" class="font-black text-amber-800 text-sm">0</div></div>
+                        <div class="rounded-2xl bg-slate-50 border border-slate-200 py-2"><div class="text-lg">🥈</div><div id="honor-silver" class="font-black text-slate-700 text-sm">0</div></div>
+                        <div class="rounded-2xl bg-orange-50 border border-orange-200 py-2"><div class="text-lg">🥉</div><div id="honor-bronze" class="font-black text-orange-800 text-sm">0</div></div>
+                    </div>
+                    <div id="streak-badge-box"></div>
+                    <div id="my-certificates-list" class="space-y-2">
+                        <div class="text-xs text-gray-400 text-center py-3 font-semibold">جاري التحميل...</div>
+                    </div>
+                </div>
+
                 <!-- التنبيهات -->
                 <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-4">
                     <h3 class="font-black text-gray-950 flex items-center gap-2 text-base border-b border-gray-50 pb-3">
@@ -602,6 +619,7 @@
         </div>
     </main>
 
+    <script src="js/certificate.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script>
         const SUPABASE_URL = 'https://qevjftfnxcelrlsunagq.supabase.co';
@@ -802,6 +820,8 @@
                 setupGamification(realTotalPoints, realWeeklyPoints, realStreak, profile?.full_name || 'طالب متميز');
                 buildLeaderboard(leaderboardData, user?.id, profile?.full_name);
                 loadPastToppers(formatStage(profile?.stage));
+                updateRankGap(leaderboardData, user?.id, realWeeklyPoints);
+                loadMyHonors();
 
             } catch (globalError) {
                 console.error("حدث خطأ أثناء تحميل لوحة التحكم:", globalError);
@@ -989,6 +1009,65 @@
             }
         }
 
+        // رسالة المنافسة: كام نقطة ناقصة عشان تبقى من الأوائل
+        function updateRankGap(list = [], myId, myPts) {
+            const listEl = document.getElementById('leaderboard-list');
+            if (!listEl) return;
+            let box = document.getElementById('rank-gap');
+            if (!box) {
+                listEl.insertAdjacentHTML('afterend', '<div id="rank-gap" class="rounded-2xl border border-amber-200 bg-amber-50/70 text-amber-900 text-xs font-black text-center py-3 px-3 leading-relaxed"></div>');
+                box = document.getElementById('rank-gap');
+            }
+            const idx = list.findIndex(x => x.id && x.id === myId);
+            let msg;
+            if (!myPts) {
+                msg = '🔥 ابدأ بحل امتحان أو مشاهدة فيديو عشان تدخل المنافسة وتاخد شهادة.';
+            } else if (idx === 0) {
+                const second = list[1] ? Math.max(list[0].weekly_points - list[1].weekly_points, 0) : null;
+                msg = '👑 أنت في الصدارة! حافظ على مركزك' + (second !== null ? ` (متقدم على التاني بـ ${second} نقطة).` : '.');
+            } else if (idx > 0 && idx <= 2) {
+                msg = `🏅 أنت في المراكز اللي بتاخد شهادة! باقي لك ${Math.max(list[0].weekly_points - myPts, 0) + 1} نقطة وتبقى الأول.`;
+            } else if (list.length >= 3) {
+                msg = `⚡ باقي لك ${Math.max(list[2].weekly_points - myPts, 0) + 1} نقطة وتدخل أول 3 وتاخد شهادة تفوق.`;
+            } else {
+                msg = '⚡ المنافسة لسه مفتوحة! ادخل أول 3 في مرحلتك وهتاخد شهادة تفوق.';
+            }
+            box.textContent = msg;
+        }
+
+        // شهاداتي + شارة صقر الصدارة
+        async function loadMyHonors() {
+            const listBox = document.getElementById('my-certificates-list');
+            if (!listBox) return;
+            try {
+                const { data, error } = await supabaseClient.rpc('get_my_honors');
+                if (error) throw error;
+                const h = data || {};
+                document.getElementById('honor-gold').textContent = h.gold || 0;
+                document.getElementById('honor-silver').textContent = h.silver || 0;
+                document.getElementById('honor-bronze').textContent = h.bronze || 0;
+                const streak = h.streak || 0;
+                document.getElementById('streak-badge-box').innerHTML = streak >= 3
+                    ? `<div class="rounded-2xl border border-amber-300 bg-gradient-to-l from-amber-100 to-yellow-50 py-3 px-4 flex items-center gap-3"><span class="text-2xl">🦅</span><div><div class="font-black text-sm text-amber-900">شارة صقر الصدارة</div><div class="text-[11px] font-bold text-amber-800">${streak} أسابيع ورا بعض في أعلى 10 في مرحلتك</div></div></div>`
+                    : `<div class="rounded-2xl border border-gray-200 bg-gray-50 py-3 px-4 flex items-center gap-3"><span class="text-2xl opacity-40">🦅</span><div><div class="font-black text-xs text-slate-700">شارة صقر الصدارة</div><div class="text-[11px] font-bold text-gray-500">ادخل أعلى 10 في مرحلتك 3 أسابيع ورا بعض وتاخدها${streak ? ` (معاك ${streak} من 3)` : ''}.</div></div></div>`;
+                window.__myCerts = h.certificates || [];
+                if (!window.__myCerts.length) {
+                    listBox.innerHTML = '<div class="text-xs text-gray-400 text-center py-3 font-semibold">لسه معندكش شهادات. ادخل أول 3 في مرحلتك الأسبوع ده!</div>';
+                    return;
+                }
+                const medal = { 1: '🥇', 2: '🥈', 3: '🥉' };
+                listBox.innerHTML = window.__myCerts.map((c, i) => `
+                    <button type="button" onclick="openMyCertificate(${i})" class="w-full flex items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-white hover:bg-amber-50 px-3 py-2.5 transition-all text-right">
+                        <span class="font-black text-xs text-slate-800">${medal[c.rank] || ''} شهادة المركز ${Cert.rankName(c.rank)} — أسبوع ${c.week_number} / ${c.year}</span>
+                        <span class="text-[11px] font-black text-amber-700 shrink-0">عرض وطباعة</span>
+                    </button>`).join('');
+            } catch (e) {
+                console.error(e);
+                listBox.innerHTML = '<div class="text-xs text-gray-400 text-center py-3 font-semibold">تعذر تحميل الشهادات حاليًا.</div>';
+            }
+        }
+        function openMyCertificate(i) { if (window.__myCerts && window.__myCerts[i]) Cert.open(window.__myCerts[i]); }
+
         // أوائل الأسابيع السابقة (الأول والتاني)
         async function loadPastToppers(stage) {
             const box = document.getElementById('past-toppers-list');
@@ -1062,6 +1141,8 @@
                             <span class="font-bold text-xs sm:text-sm truncate ${isMe ? 'text-emerald-950 font-black' : 'text-slate-800'}">
                                 ${escapeHtml(student.full_name)} ${isMe ? '<span class="text-[10px] text-emerald-700 font-bold bg-emerald-200/50 px-1.5 py-0.5 rounded-md mr-1">(أنت)</span>' : ''}
                             </span>
+                            ${(student.gold || student.silver || student.bronze) ? `<span class="text-[10px] font-black text-slate-500 shrink-0" title="شهادات سابقة">${student.gold ? '🥇' + student.gold + ' ' : ''}${student.silver ? '🥈' + student.silver + ' ' : ''}${student.bronze ? '🥉' + student.bronze : ''}</span>` : ''}
+                            ${(student.streak || 0) >= 3 ? '<span class="shrink-0" title="شارة صقر الصدارة">🦅</span>' : ''}
                         </div>
                         <div class="bg-emerald-100/70 border border-emerald-200 rounded-xl px-3 py-1 text-xs font-black text-emerald-900 shadow-2xs shrink-0 mr-2">
                             ${student.weekly_points || 0} نقطة

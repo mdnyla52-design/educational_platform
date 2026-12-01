@@ -20,6 +20,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght=300;400;600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="js/certificate.js"></script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -1013,6 +1014,32 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
                 </thead>
                 <tbody class="divide-y divide-slate-800 text-slate-300" id="honor-roll-archives-table">
                     <tr><td colspan="7" class="text-center p-6 text-slate-500 font-bold">جاري تحميل أرشيف المتفوقين...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- قسم الشهادات الصادرة -->
+    <div class="space-y-4 bg-slate-900 text-white p-5 sm:p-6 rounded-3xl border border-slate-800 shadow-xl">
+        <div class="border-b border-slate-800 pb-4">
+            <h3 class="text-sm sm:text-base font-black text-amber-400 flex items-center gap-2"><i class="fa-solid fa-award"></i> الشهادات الصادرة (المراكز 1 و2 و3)</h3>
+            <p class="text-[11px] text-slate-400 font-bold mt-1">بتتصدر أوتوماتيك عند أرشفة الأسبوع. تقدر تعرض الشهادة وتطبعها، أو تلغيها لو في خطأ (الطالب مش هيشوفها وصفحة التحقق هتبين إنها ملغاة).</p>
+        </div>
+        <div class="overflow-x-auto w-full rounded-2xl border border-slate-800 bg-slate-950">
+            <table class="w-full text-right text-xs font-semibold whitespace-nowrap min-w-[650px]">
+                <thead class="bg-slate-800 text-amber-300">
+                    <tr>
+                        <th class="p-3.5 px-4 font-black">رقم الشهادة</th>
+                        <th class="p-3.5 font-black">اسم الطالب</th>
+                        <th class="p-3.5 font-black">المركز</th>
+                        <th class="p-3.5 font-black">المرحلة</th>
+                        <th class="p-3.5 font-black">الأسبوع</th>
+                        <th class="p-3.5 font-black">الحالة</th>
+                        <th class="p-3.5 font-black text-center">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 text-slate-300" id="certificates-admin-table">
+                    <tr><td colspan="7" class="text-center p-6 text-slate-500 font-bold">جاري تحميل الشهادات...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -3843,6 +3870,7 @@ async function removeAdmin(userId) {
 
 async function loadArchivePanelData() {
     fetchHonorRollArchives();
+    fetchCertificatesAdmin();
     fetchArchivedCourses();
     fetchProcessedSubscriptionsArchive();
 }
@@ -3889,6 +3917,45 @@ async function fetchHonorRollArchives() {
     }
 }
 
+async function fetchCertificatesAdmin() {
+    const tbody = document.getElementById('certificates-admin-table');
+    if (!tbody) return;
+    try {
+        const { data, error } = await _supabase.from('student_certificates').select('*')
+            .order('issued_at', { ascending: false }).order('stage', { ascending: true }).order('rank', { ascending: true }).limit(300);
+        if (error) throw error;
+        window.__adminCerts = data || [];
+        if (!window.__adminCerts.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center p-6 text-slate-500 font-bold">لا توجد شهادات صادرة بعد. هتظهر هنا بعد أول أرشفة أسبوعية.</td></tr>';
+            return;
+        }
+        const medal = { 1: '🥇', 2: '🥈', 3: '🥉' };
+        tbody.innerHTML = window.__adminCerts.map((c, i) => `
+            <tr class="hover:bg-slate-900 transition-colors">
+                <td class="p-3.5 px-4 font-black text-amber-400" dir="ltr">${escapeHtml(c.cert_no)}</td>
+                <td class="p-3.5 font-bold text-white">${escapeHtml(c.student_name)}</td>
+                <td class="p-3.5 font-black">${medal[c.rank] || ''} ${Cert.rankName(c.rank)}</td>
+                <td class="p-3.5 text-slate-400">${escapeHtml(Cert.stageName(c.stage) || '---')}</td>
+                <td class="p-3.5 font-bold text-slate-400">أسبوع ${c.week_number} / ${c.year}</td>
+                <td class="p-3.5 font-black ${c.revoked ? 'text-red-400' : 'text-emerald-400'}">${c.revoked ? 'ملغاة' : 'سارية'}</td>
+                <td class="p-3.5 text-center whitespace-nowrap">
+                    <button onclick="Cert.open(window.__adminCerts[${i}])" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-3 py-1.5 rounded-lg text-[11px] ml-1">عرض / طباعة</button>
+                    <button onclick="toggleCertificateRevoked('${c.id}', ${c.revoked ? 'false' : 'true'})" class="bg-slate-700 hover:bg-slate-600 text-white font-black px-3 py-1.5 rounded-lg text-[11px]">${c.revoked ? 'تفعيل' : 'إلغاء'}</button>
+                </td>
+            </tr>`).join('');
+    } catch (e) {
+        console.error(e);
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center p-6 text-red-400 font-bold">خطأ في تحميل الشهادات.</td></tr>';
+    }
+}
+
+async function toggleCertificateRevoked(id, revoked) {
+    if (revoked && !confirm('إلغاء الشهادة؟ الطالب مش هيشوفها وصفحة التحقق هتبين إنها ملغاة.')) return;
+    const { error } = await _supabase.from('student_certificates').update({ revoked }).eq('id', id);
+    if (error) { showNotification('تعذر التحديث: ' + error.message, 'error'); return; }
+    fetchCertificatesAdmin();
+}
+
 async function archiveCurrentWeekHonorRoll() {
     if (!confirm('هيتم أرشفة أوائل كل مرحلة (أعلى 10) وتصفير نقاط الأسبوع للجميع. متأكد؟')) return;
     try {
@@ -3898,8 +3965,9 @@ async function archiveCurrentWeekHonorRoll() {
             showNotification('لا يوجد طلاب بنقاط أسبوعية للأرشفة حالياً', 'amber');
             return;
         }
-        showNotification('تم أرشفة أوائل الأسبوع (' + data.archived + ' طالب) وتصفير النقاط لبدء أسبوع جديد 🏆', 'success');
+        showNotification('تم أرشفة أوائل الأسبوع (' + data.archived + ' طالب) وإصدار ' + (data.certificates || 0) + ' شهادة وتصفير النقاط لبدء أسبوع جديد 🏆', 'success');
         fetchHonorRollArchives();
+        fetchCertificatesAdmin();
     } catch (e) {
         showNotification('فشل الأرشفة: ' + e.message, 'error');
     }
