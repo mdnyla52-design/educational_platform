@@ -14,6 +14,7 @@
       } else anchor = list.previousElementSibling || list;
       var u = await supabaseClient.auth.getUser(); var user = u && u.data && u.data.user;
       if (!user && !home) return;
+      var isAdm = false; if (user) { var ad = await supabaseClient.from('admins').select('id').eq('id', user.id).maybeSingle(); isAdm = !!(ad && ad.data); }
       var bq = await supabaseClient.from('bundles').select('*').eq('is_active', true).or('expires_at.is.null,expires_at.gt.' + new Date().toISOString()).order('created_at', { ascending: false });
       var bundles = bq.data || []; if (!bundles.length) return;
       var ids = {}; bundles.forEach(function (b) { b.course_ids.forEach(function (c) { ids[c] = 1; }); });
@@ -29,9 +30,9 @@
       var cards = bundles.filter(function (b) {
         var cs = b.course_ids.map(function (id) { return courses[id]; }).filter(Boolean);
         if (cs.length < 2) return false;
-        if (cs.every(function (c) { return mine[c.id]; })) return false;
-        if (myStage && !cs.some(function (c) { return !c.stage || fmt(c.stage) === myStage; })) return false;
-        if (myStage && b.stage && fmt(b.stage) !== myStage) return false;
+        if (!isAdm && cs.every(function (c) { return mine[c.id]; })) return false;
+        if (!isAdm && myStage && !cs.some(function (c) { return !c.stage || fmt(c.stage) === myStage; })) return false;
+        if (!isAdm && myStage && b.stage && fmt(b.stage) !== myStage) return false;
         return true;
       }).map(function (b) {
         var cs = b.course_ids.map(function (id) { return courses[id]; }).filter(Boolean);
@@ -44,7 +45,7 @@
           ? '<button disabled class="w-full bg-amber-500 text-white font-bold py-3 rounded-xl text-xs opacity-90 cursor-not-allowed">قيد المراجعة</button>'
           : '<a href="' + (user ? 'checkout.html?bundle_id=' + b.id : 'login.html') + '" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5"><span>' + (user ? 'اشترك في الباقة' : 'سجّل دخولك للاشتراك') + '</span><i class="fa-solid fa-cart-plus text-[10px]"></i></a>';
         return '<div class="bg-gradient-to-b from-white to-emerald-50/40 rounded-3xl border border-emerald-200/70 shadow-sm p-5 space-y-3 relative">' +
-          '<div class="flex justify-between items-start"><span class="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-md">📦 باقة</span>' + (save > 0 ? '<span class="bg-amber-50 text-amber-700 text-[10px] font-black px-2.5 py-1 rounded-md">وفّر ' + money(save) + '</span>' : '') + '</div>' +
+          '<div class="flex justify-between items-start"><span class="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-md">📦 باقة' + (isAdm ? ' · معاينة الأدمن' : '') + '</span>' + (save > 0 ? '<span class="bg-amber-50 text-amber-700 text-[10px] font-black px-2.5 py-1 rounded-md">وفّر ' + money(save) + '</span>' : '') + '</div>' +
           '<h3 class="font-black text-gray-950 text-base leading-tight">' + esc(b.title) + '</h3>' +
           (b.description ? '<p class="text-xs text-gray-500 font-medium">' + esc(b.description) + '</p>' : '') +
           '<ul class="text-[11px] font-semibold text-gray-600 space-y-1">' + cs.map(function (c) { return '<li>' + (mine[c.id] ? '✅ ' : '• ') + esc(c.title) + '</li>'; }).join('') + '</ul>' +

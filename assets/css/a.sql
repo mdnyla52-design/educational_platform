@@ -1,0 +1,1 @@
+select column_name from information_schema.columns where table_name='profiles' and (column_name ilike '%role%' or column_name ilike '%admin%'); select id,email,role from profiles p join (select id as i,email from auth.users) u on u.i=p.id where role ilike '%admin%'
