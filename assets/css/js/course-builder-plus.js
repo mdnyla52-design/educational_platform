@@ -153,16 +153,44 @@
     for (var i = 0; i < a.length; i += 4) { var y = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; y = y > 170 ? 255 : (y < 90 ? 0 : y); a[i] = a[i + 1] = a[i + 2] = y; }
     g.putImageData(d, 0, 0); return c;
   }
+  async function plainCanvas(source, max) {
+    var c = document.createElement('canvas'), w, h, src;
+    if (source instanceof Blob) { src = await createImageBitmap(source); } else src = source;
+    w = src.width; h = src.height; var sc = Math.min(1, max / Math.max(w, h));
+    c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  async function aiReadCanvas(canvas, onStatus) {
+    onStatus('جاري القراءة بالذكاء الاصطناعي (Gemini)...');
+    var dataUrl = canvas.toDataURL('image/jpeg', 0.85), b64 = dataUrl.split(',')[1];
+    var sess = await _supabase.auth.getSession(), tok = sess && sess.data && sess.data.session && sess.data.session.access_token;
+    if (!tok) throw new Error('سجّل دخول تاني');
+    var ctrl = new AbortController(), to = setTimeout(function () { ctrl.abort(); }, 100000);
+    try {
+      var resp = await fetch(SUPABASE_URL + '/functions/v1/ai-import-questions', { method: 'POST', signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok, 'apikey': SUPABASE_ANON_KEY }, body: JSON.stringify({ mime: 'image/jpeg', data: b64 }) });
+      var j = await resp.json().catch(function () { return {}; });
+      if (!resp.ok || !j.text) { var e = new Error(j.error === 'daily_cap' ? 'وصلت للحد اليومي للقراءة بالذكاء الاصطناعي' : (j.error || ('خطأ ' + resp.status))); e.code = j.error; throw e; }
+      LAST.images = (LAST.images || []).concat([dataUrl]);
+      return j.text.replace(/^```\w*\n?|```$/g, '');
+    } finally { clearTimeout(to); }
+  }
   async function readImage(file, onStatus) {
+    try {
+      var pc = await plainCanvas(file, 2000);
+      var at = await aiReadCanvas(pc, onStatus);
+      return { text: cleanText(at), note: 'صورة اتقرت بالذكاء الاصطناعي (Gemini). دقيقة جدًا في النص، لكن راجع كل سؤال والإجابات الصحيحة المتعلّم عليها قبل الإضافة.', approx: true, ai: true };
+    } catch (e) { onStatus('الذكاء الاصطناعي مش متاح دلوقتي (' + e.message + ')، بنستخدم القراءة العادية (أقل دقة)...'); LAST.aiError = e.message; }
     var c = await imageToCanvas(file);
     var t = await ocrCanvas(c, onStatus);
-    return { text: cleanText(t).replace(/^(\s*)آ(\s*[\)\.\-:])/gm, '$1أ$2'), note: 'صورة: قراءة تقريبية (OCR). راجع كل سؤال، خصوصًا التشكيل والحروف المتشابهة.', approx: true };
+    return { text: cleanText(t).replace(/^(\s*)آ(\s*[\)\.\-:])/gm, '$1أ$2'), note: 'صورة: قراءة تقريبية (OCR عادي' + (LAST.aiError ? '، لأن الذكاء الاصطناعي مش متاح: ' + LAST.aiError : '') + '). راجع كل سؤال، خصوصًا التشكيل والحروف المتشابهة.', approx: true };
   }
   async function readPdf(file, onStatus) {
     await loadScript('pdfjs');
     pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfworker;
     var pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-    var out = [], ocrPages = 0;
+    var out = [], ocrPages = 0, aiPages = 0;
     for (var n = 1; n <= pdf.numPages; n++) {
       onStatus('قراءة صفحة ' + n + ' من ' + pdf.numPages + '...');
       var page = await pdf.getPage(n), tc = await page.getTextContent(), lines = [], cur = '', lastY = null;
@@ -176,15 +204,16 @@
       if (cur) lines.push(cur);
       var txt = lines.join('\n');
       if (txt.replace(/\s/g, '').length < 20) {
-        var vp = page.getViewport({ scale: 2.2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        var vp = page.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
         var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
         await page.render({ canvasContext: g, viewport: vp }).promise;
-        txt = await ocrCanvas(c, onStatus); ocrPages++;
+        try { txt = await aiReadCanvas(c, onStatus); aiPages++; } catch (e) { txt = await ocrCanvas(c, onStatus); }
+        ocrPages++;
       }
       out.push(txt);
     }
     return { text: cleanText(out.join('\n\n')), approx: ocrPages > 0,
-      note: ocrPages ? ('PDF ممسوح ضوئيًا: ' + ocrPages + ' صفحة اتقرأت بـ OCR (تقريبي).') : 'PDF نصي: القراءة غالبًا دقيقة، بس لو الحروف العربي طلعت مقطعة أو مقلوبة فده من طريقة تصدير الملف، استخدم نسخ ولصق أو ملف Word.' };
+      note: ocrPages ? ('PDF ممسوح ضوئيًا: ' + ocrPages + ' صفحة (' + aiPages + ' بالذكاء الاصطناعي والباقي OCR عادي أقل دقة).') : 'PDF نصي: القراءة غالبًا دقيقة، بس لو الحروف العربي طلعت مقطعة أو مقلوبة فده من طريقة تصدير الملف، استخدم نسخ ولصق أو ملف Word.' };
   }
   async function extractFromFile(file, onStatus) {
     LAST = {};
