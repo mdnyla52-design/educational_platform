@@ -90,6 +90,39 @@
       return '<div><div class="flex justify-between gap-2 text-[11px] font-bold text-gray-700 mb-0.5"><span class="truncate">' + E(r.l) + '</span><span class="shrink-0 text-slate-900">' + fmt(r.v) + (suffix || '') + (r.x ? ' <span class="text-gray-400">' + r.x + '</span>' : '') + '</span></div><div class="h-2 bg-gray-100 rounded-full overflow-hidden"><div class="h-2 rounded-full" style="width:' + Math.max(2, Math.round(100 * r.v / mx)) + '%;background:' + (color || '#059669') + '"></div></div></div>';
     }).join('') + '</div>';
   }
+
+  var WA_SIGN = '\nمع تحيات مستر مجدي شافعي\nمنصة العلم والإيمان';
+  function waNum(raw) {
+    if (window.ParentReport && ParentReport.normalizePhone) return ParentReport.normalizePhone(raw);
+    var d = String(raw || '').replace(/[^0-9]/g, '');
+    if (/^01[0125]\d{8}$/.test(d)) return '20' + d.slice(1);
+    return /^201[0125]\d{8}$/.test(d) ? d : null;
+  }
+  function firstName(n) { return String(n || '').trim().split(/\s+/)[0] || 'الطالب'; }
+  function waMsg(s, who) {
+    var full = String(s.full_name || '').trim(), fn = firstName(full), isP = who === 'parent';
+    var score = s.n_res && s.avg_score != null ? Math.round(Number(s.avg_score)) : null;
+    var watch = s.avg_watch != null && s.avg_watch !== '' ? Math.round(Number(s.avg_watch)) : null;
+    var hi = isP ? 'السلام عليكم ورحمة الله وبركاته، أستاذ/ة ولي أمر الطالب ' + full + '.\nمعاكم مستر مجدي شافعي من منصة العلم والإيمان.\n' : 'السلام عليكم يا ' + fn + '، معاك مستر مجدي شافعي من منصة العلم والإيمان.\n';
+    var body;
+    if (s.reason === 'low_score') {
+      body = isP ? 'حبيت أطمنكم على مستوى ' + fn + (score != null ? '، متوسط درجاته في امتحانات المنصة ' + score + '% وده أقل من المطلوب' : ', درجاته في الامتحانات أقل من المطلوب') + '، وبإذن الله بالمتابعة والمراجعة هيتحسن. يا ريت تشجعوه يراجع الدروس ويحل الامتحانات تاني، وأنا تحت أمركم لو محتاجين أي توضيح.'
+        : 'لاحظت إن درجاتك في الامتحانات' + (score != null ? ' (متوسطك ' + score + '%)' : '') + ' أقل من مستواك الحقيقي، ومعنديش شك إنك تقدر تتحسن. راجع الدروس اللي صعبة عليك وحل الامتحانات تاني، ولو في أي جزء مش واضح ابعتلي وأنا أساعدك.';
+    } else if (s.reason === 'inactive') {
+      body = isP ? 'لاحظت إن ' + fn + ' مدخلش المنصة بقاله فترة' + (s.last_active_date ? ' (آخر دخول ' + s.last_active_date + ')' : '') + '، وحبيت أطمن عليه. يا ريت تشجعوه يرجع يتابع المحاضرات علشان ما يتراكمش عليه المنهج، ولو في أي مشكلة بتمنعه من الدخول أو المذاكرة عرّفوني وأنا أساعد.'
+        : 'واحشتنا يا ' + fn + '! لاحظت إنك مدخلتش المنصة بقالك فترة' + (s.last_active_date ? ' (آخر دخول ' + s.last_active_date + ')' : '') + '. ارجع كمّل المحاضرات علشان ما يتراكمش عليك المنهج، ولو في أي مشكلة في الدخول أو المذاكرة قولي وأنا أساعدك.';
+    } else {
+      body = isP ? 'لاحظت إن نسبة مشاهدة ' + fn + ' للمحاضرات' + (watch != null ? ' (حوالي ' + watch + '%)' : '') + ' قليلة، وده بيأثر على مستواه. يا ريت تشجعوه يكمّل المحاضرات للآخر، وأنا تحت أمركم لو محتاجين أي مساعدة.'
+        : 'لاحظت إنك بتشوف المحاضرات ومبتكمّلهاش للآخر' + (watch != null ? ' (متوسط مشاهدتك حوالي ' + watch + '%)' : '') + '. كمّل كل محاضرة للآخر لأن الشرح كله مترابط، ولو في جزء مش واضح ابعتلي وأنا أشرحه لك.';
+    }
+    return hi + body + '\n' + WA_SIGN.trim();
+  }
+  function waBtn(s, who) {
+    var raw = who === 'parent' ? s.parent_phone : s.student_phone, num = waNum(raw), lbl = who === 'parent' ? 'ولي الأمر' : 'الطالب';
+    var base = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black ';
+    if (!num) return '<button disabled title="لا يوجد رقم صالح" class="' + base + 'bg-gray-100 text-gray-400 cursor-not-allowed"><i class="fa-brands fa-whatsapp"></i> ' + lbl + '</button>';
+    return '<a href="https://wa.me/' + num + '?text=' + encodeURIComponent(waMsg(s, who)) + '" target="_blank" rel="noopener" title="يفتح واتساب برسالة جاهزة، الإرسال بإيدك" class="' + base + 'bg-green-600 text-white hover:bg-green-700"><i class="fa-brands fa-whatsapp"></i> ' + lbl + '</a>';
+  }
   function table(head, rows, empt) {
     if (!rows.length) return empty(empt);
     return '<div class="overflow-x-auto -mx-1"><table class="w-full text-right text-[11px] sm:text-xs"><thead><tr class="text-gray-400 font-bold border-b border-gray-100">' + head.map(function (h) { return '<th class="py-2 px-2 whitespace-nowrap">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -218,9 +251,9 @@
   function fu() {
     var cnt = data.followup_counts || {};
     return '<div class="grid grid-cols-3 gap-3">' + kpi('درجات ضعيفة', fmt(cnt.low_score || 0), '<span class="text-[10px] font-bold text-gray-400">متوسط أقل من 50 (محاولتين+)</span>', '📉') + kpi('منقطعين', fmt(cnt.inactive || 0), '<span class="text-[10px] font-bold text-gray-400">مشتركين مدفوع وغايبين 14 يوم+</span>', '😴') + kpi('مشاهدة ضعيفة', fmt(cnt.low_watch || 0), '<span class="text-[10px] font-bold text-gray-400">مشتركين وتقدمهم أقل من 20%</span>', '🎬') + '</div>' +
-      box('طلاب محتاجين متابعة (أول 60)', table(['الطالب', 'الكود', 'الصف', 'السبب', 'متوسط الدرجات', 'آخر نشاط', 'هاتف الطالب', 'هاتف ولي الأمر'], data.followup.map(function (s) {
+      box('طلاب محتاجين متابعة (أول 60)', table(['الطالب', 'الكود', 'الصف', 'السبب', 'متوسط الدرجات', 'آخر نشاط', 'هاتف الطالب', 'هاتف ولي الأمر', 'واتساب'], data.followup.map(function (s) {
         var r = REASONS[s.reason] || ['', ''];
-        return ['<span class="pii">' + E(s.full_name) + '</span>', '<span class="pii">' + E(s.student_code || '') + '</span>', E(s.stage || ''), '<span class="px-2 py-0.5 rounded-lg text-[10px] font-black ' + r[1] + '">' + r[0] + '</span>', s.n_res ? s.avg_score + '%' : '-', E(s.last_active_date || 'لم يدخل'), '<span class="pii" dir="ltr">' + E(s.student_phone || '-') + '</span>', '<span class="pii" dir="ltr">' + E(s.parent_phone || '-') + '</span>'];
+        return ['<span class="pii">' + E(s.full_name) + '</span>', '<span class="pii">' + E(s.student_code || '') + '</span>', E(s.stage || ''), '<span class="px-2 py-0.5 rounded-lg text-[10px] font-black ' + r[1] + '">' + r[0] + '</span>', s.n_res ? s.avg_score + '%' : '-', E(s.last_active_date || 'لم يدخل'), '<span class="pii" dir="ltr">' + E(s.student_phone || '-') + '</span>', '<span class="pii" dir="ltr">' + E(s.parent_phone || '-') + '</span>', '<div class="flex flex-col gap-1">' + waBtn(s, 'student') + waBtn(s, 'parent') + '</div>'];
       }), 'ما فيش طلاب محتاجين متابعة حاليًا 👏'), expBtn('followup'));
   }
 
