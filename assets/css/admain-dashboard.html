@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="js/certificate.js"></script>
+<script src="js/parent-report.js"></script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -726,6 +727,7 @@ class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibol
 <th class="p-3 font-black">المرحلة</th>
 <th class="p-3 font-black text-center">هاتف الطالب</th>
 <th class="p-3 font-black text-center">عرض الداتا الشاملة والعمليات</th>
+<th class="p-3 font-black text-center">ولي الأمر</th>
 </tr>
 </thead>
 <tbody class="divide-y divide-gray-100 bg-white text-gray-600" id="students-results-table"></tbody>
@@ -3217,7 +3219,7 @@ function renderStudentsTable(students, totalCount, stageFilter) {
     }
 
     if (!students || students.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-center p-6 text-gray-400 font-bold">لا يوجد طلاب مطابقين للبحث.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-gray-400 font-bold">لا يوجد طلاب مطابقين للبحث.</td></tr>`;
         return;
     }
 
@@ -3232,6 +3234,7 @@ function renderStudentsTable(students, totalCount, stageFilter) {
                     <i class="fa-solid fa-chart-pie text-emerald-400 hover:text-white"></i> تقرير شامل والتحكم
                 </button>
             </td>
+            <td class="p-3 text-center">${parentWaButton(s.id, s.parent_phone)}</td>
         </tr>
     `).join('');
 }
@@ -3944,6 +3947,58 @@ async function fetchHonorRollArchives() {
     }
 }
 
+// ===== تقرير ولي الأمر عبر واتساب =====
+function parentWaButton(studentId, parentPhone) {
+    const ok = !!ParentReport.normalizePhone(parentPhone);
+    if (!ok) return `<button disabled title="${parentPhone ? 'رقم ولي الأمر غير صالح' : 'لا يوجد رقم لولي الأمر'}" class="bg-gray-100 text-gray-400 px-3 py-1.5 rounded-xl text-[11px] font-black cursor-not-allowed"><i class="fa-brands fa-whatsapp"></i> ${parentPhone ? 'رقم غير صالح' : 'لا يوجد رقم'}</button>`;
+    return `<button onclick="openParentReport('${studentId}')" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95"><i class="fa-brands fa-whatsapp"></i> واتساب ولي الأمر</button>`;
+}
+async function openParentReport(studentId) {
+    try {
+        const { data, error } = await _supabase.rpc('admin_student_report', { p_student: studentId });
+        if (error) throw error;
+        const phone = ParentReport.normalizePhone(data.parent_phone);
+        if (!phone) { showNotification('رقم ولي الأمر غير صالح أو ناقص', 'error'); return; }
+        let edited = false;
+        const old = document.getElementById('parent-report-modal'); if (old) old.remove();
+        const m = document.createElement('div');
+        m.id = 'parent-report-modal';
+        m.className = 'fixed inset-0 z-[100000] bg-slate-950/80 flex items-center justify-center p-3 overflow-y-auto';
+        m.innerHTML = `<div class="bg-white rounded-3xl w-full max-w-xl p-5 space-y-3 max-h-[95vh] overflow-y-auto" dir="rtl">
+            <div class="flex justify-between items-start gap-2"><div>
+                <h3 class="font-black text-slate-900 text-sm">رسالة لولي أمر: ${escapeHtml(data.name)}</h3>
+                <p class="text-xs font-bold text-gray-500">الرقم: <span dir="ltr" class="text-emerald-700 font-black">+${phone}</span> (من بيانات الطالب، راجعه قبل الإرسال)</p></div>
+                <button id="pr-close" class="text-gray-400 text-lg px-2">✕</button></div>
+            <input id="pr-note" placeholder="ملاحظات منك لولي الأمر (اختياري)" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs font-bold">
+            <textarea id="pr-text" rows="16" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs font-semibold leading-relaxed"></textarea>
+            <div id="pr-info" class="text-[11px] font-bold text-gray-500"></div>
+            <div class="flex gap-2 flex-wrap">
+                <button id="pr-open" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-black"><i class="fa-brands fa-whatsapp"></i> فتح واتساب بالرسالة</button>
+                <button id="pr-copy" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-xl text-xs font-black">نسخ النص</button>
+            </div></div>`;
+        document.body.appendChild(m);
+        const ta = m.querySelector('#pr-text'), note = m.querySelector('#pr-note'), info = m.querySelector('#pr-info');
+        const refreshInfo = () => {
+            const enc = encodeURIComponent(ta.value).length;
+            info.textContent = `${ta.value.length} حرف` + (enc > ParentReport.MAX_ENCODED ? ' ⚠️ الرسالة طويلة على رابط واتساب، قصّرها أو استخدم "نسخ النص" وألصقها في المحادثة.' : '');
+            info.className = 'text-[11px] font-bold ' + (enc > ParentReport.MAX_ENCODED ? 'text-red-600' : 'text-gray-500');
+        };
+        const rebuild = () => { const f = ParentReport.buildFit(data, note.value); ta.value = f.text; refreshInfo(); };
+        rebuild();
+        note.oninput = () => { if (!edited || confirm('هيتم تحديث نص الرسالة وإلغاء تعديلاتك اليدوية. متأكد؟')) { rebuild(); edited = false; } };
+        ta.oninput = () => { edited = true; refreshInfo(); };
+        m.querySelector('#pr-close').onclick = () => m.remove();
+        m.querySelector('#pr-copy').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); showNotification('تم نسخ النص', 'success'); } catch (e) { ta.select(); document.execCommand('copy'); } };
+        m.querySelector('#pr-open').onclick = () => {
+            if (encodeURIComponent(ta.value).length > ParentReport.MAX_ENCODED) { showNotification('الرسالة طويلة على الرابط، قصّرها أو انسخ النص', 'error'); return; }
+            window.open(ParentReport.link(phone, ta.value), '_blank', 'noopener');
+        };
+    } catch (e) {
+        console.error(e);
+        showNotification('تعذر تجهيز التقرير: ' + (e.message || ''), 'error');
+    }
+}
+
 // ===== متابعة المشاهدة =====
 let watchMode = 'student', watchStudents = [], watchDetails = [], watchRowsShown = [];
 function fmtMins(secs) { const m = Math.floor((secs || 0) / 60); const h = Math.floor(m / 60); return h ? `${h} س ${m % 60} د` : `${m} د`; }
@@ -3977,10 +4032,10 @@ function renderWatchTable() {
     const dt = v => v ? new Date(v).toLocaleDateString('ar-EG') : '---';
     if (watchMode === 'student') {
         const rows = watchStudents.filter(r => (!stage || formatStage(r.stage) === stage) && (!q || String(r.student_name || '').toLowerCase().includes(q)));
-        watchRowsShown = [['الطالب', 'المرحلة', 'الدقائق الفعلية', 'محاضرات بدأها', 'محاضرات أكملها (90%+)', 'آخر مشاهدة']].concat(
-            rows.map(r => [r.student_name, formatStage(r.stage), Math.round((r.total_seconds || 0) / 60), r.lectures_started, r.lectures_done, r.last_watch ? new Date(r.last_watch).toLocaleDateString('en-CA') : '']));
-        thead.innerHTML = '<tr>' + watchRowsShown[0].map(h => `<th class="p-3.5 px-4 font-black">${h}</th>`).join('') + '</tr>';
-        tbody.innerHTML = rows.length ? rows.map(r => `<tr class="hover:bg-gray-50"><td class="p-3.5 px-4 font-black">${escapeHtml(r.student_name || '')}</td><td class="p-3.5 text-gray-500">${escapeHtml(formatStage(r.stage) || '---')}</td><td class="p-3.5 font-black text-emerald-700">${fmtMins(r.total_seconds)}</td><td class="p-3.5">${r.lectures_started}</td><td class="p-3.5">${r.lectures_done}</td><td class="p-3.5 text-gray-400">${dt(r.last_watch)}</td></tr>`).join('') : '<tr><td colspan="6" class="text-center p-6 text-gray-400 font-bold">لا توجد بيانات.</td></tr>';
+        watchRowsShown = [['الطالب', 'المرحلة', 'الدقائق الفعلية', 'محاضرات بدأها', 'محاضرات أكملها (90%+)', 'إجمالي محاضرات كورساته', 'نسبة الإكمال %', 'آخر مشاهدة']].concat(
+            rows.map(r => [r.student_name, formatStage(r.stage), Math.round((r.total_seconds || 0) / 60), r.lectures_started, r.lectures_done, r.lectures_total, r.lectures_total ? Math.round(r.lectures_done * 100 / r.lectures_total) : 0, r.last_watch ? new Date(r.last_watch).toLocaleDateString('en-CA') : '']));
+        thead.innerHTML = '<tr>' + watchRowsShown[0].map(h => `<th class="p-3.5 px-4 font-black">${h}</th>`).join('') + '<th class="p-3.5 px-4 font-black">ولي الأمر</th></tr>';
+        tbody.innerHTML = rows.length ? rows.map(r => `<tr class="hover:bg-gray-50"><td class="p-3.5 px-4 font-black">${escapeHtml(r.student_name || '')}</td><td class="p-3.5 text-gray-500">${escapeHtml(formatStage(r.stage) || '---')}</td><td class="p-3.5 font-black text-emerald-700">${fmtMins(r.total_seconds)}</td><td class="p-3.5">${r.lectures_started}</td><td class="p-3.5">${r.lectures_done} / ${r.lectures_total}</td><td class="p-3.5 font-black ${r.lectures_total && r.lectures_done * 100 / r.lectures_total >= 50 ? 'text-emerald-600' : 'text-amber-600'}">${r.lectures_total ? Math.round(r.lectures_done * 100 / r.lectures_total) : 0}%</td><td class="p-3.5 text-gray-400">${dt(r.last_watch)}</td><td class="p-3.5">${parentWaButton(r.student_id, r.parent_phone)}</td></tr>`).join('') : '<tr><td colspan="8" class="text-center p-6 text-gray-400 font-bold">لا توجد بيانات.</td></tr>';
         document.getElementById('watch-count').textContent = rows.length + ' طالب';
     } else {
         const rows = watchDetails.filter(r => (!stage || formatStage(r.stage) === stage) && (!q || String(r.student_name || '').toLowerCase().includes(q) || String(r.lecture_title || '').toLowerCase().includes(q) || String(r.course_title || '').toLowerCase().includes(q)));
