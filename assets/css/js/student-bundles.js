@@ -24,11 +24,15 @@
         if (cs.length < 2) return false;
         if (cs.every(function (c) { return mine[c.id]; })) return false;
         if (myStage && !cs.some(function (c) { return !c.stage || formatStage(c.stage) === myStage; })) return false;
+        if (myStage && b.stage && formatStage(b.stage) !== myStage) return false;
         return true;
       }).map(function (b) {
         var cs = b.course_ids.map(function (id) { return courses[id]; }).filter(Boolean);
         var sum = cs.reduce(function (a, c) { return a + (Number(c.price) || 0); }, 0);
-        var save = sum - Number(b.price);
+        var ownedSum = cs.reduce(function (a, c) { return a + (mine[c.id] ? (Number(c.price) || 0) : 0); }, 0);
+        var credit = sum > 0 ? Math.min(Math.round(ownedSum * Number(b.price) / sum), Number(b.price)) : 0;
+        var myPrice = Number(b.price) - credit;
+        var save = sum - myPrice;
         var btn = pend[b.id]
           ? '<button disabled class="w-full bg-amber-500 text-white font-bold py-3 rounded-xl text-xs opacity-90 cursor-not-allowed">قيد المراجعة</button>'
           : '<a href="checkout.html?bundle_id=' + b.id + '" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5"><span>اشترك في الباقة</span><i class="fa-solid fa-cart-plus text-[10px]"></i></a>';
@@ -37,7 +41,7 @@
           '<h3 class="font-black text-gray-950 text-base leading-tight">' + esc(b.title) + '</h3>' +
           (b.description ? '<p class="text-xs text-gray-500 font-medium">' + esc(b.description) + '</p>' : '') +
           '<ul class="text-[11px] font-semibold text-gray-600 space-y-1">' + cs.map(function (c) { return '<li>' + (mine[c.id] ? '✅ ' : '• ') + esc(c.title) + '</li>'; }).join('') + '</ul>' +
-          '<div class="flex justify-between items-center text-xs font-bold"><span class="text-gray-400">سعر الباقة:</span><span><span class="line-through text-gray-400 ml-2">' + money(sum) + '</span><span class="text-slate-900 bg-gray-100 px-2.5 py-1 rounded-lg font-black">' + money(b.price) + '</span></span></div>' +
+          '<div class="flex justify-between items-center text-xs font-bold"><span class="text-gray-400">سعر الباقة:</span><span><span class="line-through text-gray-400 ml-2">' + money(sum) + '</span><span class="text-slate-900 bg-gray-100 px-2.5 py-1 rounded-lg font-black">' + money(myPrice) + '</span></span></div>' + (credit > 0 ? '<div class="text-[10px] font-bold text-emerald-700">اتخصم ' + money(credit) + ' لأنك مشترك في جزء من الباقة</div>' : '') +
           '<div class="pt-1">' + btn + '</div></div>';
       });
       if (!cards.length) return;
