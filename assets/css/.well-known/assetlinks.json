@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.ilmwaleiman.platform",
+    "sha256_cert_fingerprints": ["21:F2:41:3A:AD:91:E8:6E:59:3C:65:6B:6B:2D:72:7E:FF:1E:63:F0:18:C2:FB:31:CB:8A:C8:5E:AE:48:76:AA"]
+  }
+}]
