@@ -44,13 +44,17 @@ serve(async (req) => {
 
     let matched = null
     for (const candidate of candidates) {
-      const { data, error } = await supabaseAdmin
-        .from('profiles')
-        .select('email')
-        .or(`email.eq.${candidate},student_phone.eq.${candidate},parent_phone.eq.${candidate}`)
-        .limit(1)
-      if (error) throw error
-      if (data && data.length > 0) { matched = data[0]; break }
+      // استعلامات منفصلة بـ eq بدل or(...) عشان محدش يحقن شروط في الفلتر ويسحب إيميلات غيره
+      for (const col of ['email', 'student_phone', 'parent_phone']) {
+        const { data, error } = await supabaseAdmin
+          .from('profiles')
+          .select('email')
+          .eq(col, candidate)
+          .limit(1)
+        if (error) throw error
+        if (data && data.length > 0) { matched = data[0]; break }
+      }
+      if (matched) break
     }
 
     if (!matched) {

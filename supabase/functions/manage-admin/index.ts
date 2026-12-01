@@ -50,8 +50,9 @@ serve(async (req) => {
       if (password.length < 8) return json({ error: 'الباسورد لازم يكون 8 حروف على الأقل.' }, 400)
 
       // لو الجيميل أو الرقم مسجلين كحساب موجود، نرفض بدل ما نلخبط حساب طالب
-      const { data: dup } = await sb.from('profiles').select('id').or(`email.eq.${email},student_phone.eq.${phone}`).limit(1)
-      if (dup && dup.length > 0) return json({ error: 'الجيميل أو الرقم مسجل بالفعل. لترقية حساب موجود استخدم البحث والترقية.' }, 409)
+      const { data: dupE } = await sb.from('profiles').select('id').eq('email', email).limit(1)
+      const { data: dupP } = await sb.from('profiles').select('id').eq('student_phone', phone).limit(1)
+      if ((dupE && dupE.length > 0) || (dupP && dupP.length > 0)) return json({ error: 'الجيميل أو الرقم مسجل بالفعل. لترقية حساب موجود استخدم البحث والترقية.' }, 409)
 
       const { data: created, error: cErr } = await sb.auth.admin.createUser({
         email, password, email_confirm: true, user_metadata: { full_name: name },
