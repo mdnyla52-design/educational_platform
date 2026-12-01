@@ -237,8 +237,9 @@
   function decoratePart(p) {
     if (p.dataset.plus) return; p.dataset.plus = '1';
     var head = p.firstElementChild;
+    head.classList.add('flex-wrap', 'gap-2');
     var tools = document.createElement('div');
-    tools.className = 'flex items-center gap-1.5 flex-wrap';
+    tools.className = 'flex items-center gap-1.5 flex-nowrap order-3 w-full sm:w-auto sm:order-none';
     var mk = function (icon, label, fn, cls) {
       var x = document.createElement('button'); x.type = 'button'; x.title = label;
       x.className = 'q-tool text-slate-200 bg-slate-700/70 hover:bg-slate-600 rounded-lg text-[11px] font-black px-2 ' + (cls || '');
@@ -366,7 +367,7 @@
     return { info: document.getElementById('step-info'), builder: document.getElementById('step-builder'), submit: document.getElementById('submitBtn'), review: document.getElementById('review-box'), nav: document.getElementById('step-nav'), bar: document.getElementById('step-bar') };
   }
   function goStep(n) {
-    step = n; var s = secs();
+    n = Math.min(3, Math.max(1, n)); step = n; var s = secs();
     s.info.classList.toggle('hidden', n !== 1);
     s.builder.classList.toggle('hidden', n !== 2);
     s.review.classList.toggle('hidden', n !== 3);
