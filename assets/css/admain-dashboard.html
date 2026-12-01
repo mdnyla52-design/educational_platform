@@ -2352,10 +2352,10 @@ function renderCourseStudentsList(rows) {
                         <span>${p.student_phone || '---'}</span>
                         ${p.stage ? `<span>${formatStage(p.stage)}</span>` : ''}
                     </div>
+                    ${row.watch ? `<span title="محاضرات أكملها من إجمالي الكورس | دقائق المشاهدة الفعلية" class="inline-block mt-1 px-2 py-0.5 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">🎬 ${row.watch.lectures_done}/${row.watch.lectures_total} (${row.watch.lectures_total ? Math.round(row.watch.lectures_done * 100 / row.watch.lectures_total) : 0}%) · ${row.watch.minutes}د</span>` : ''}
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                ${row.watch ? `<span title="محاضرات أكملها من إجمالي الكورس | دقائق المشاهدة الفعلية" class="px-2 py-1 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">🎬 ${row.watch.lectures_done}/${row.watch.lectures_total} (${row.watch.lectures_total ? Math.round(row.watch.lectures_done * 100 / row.watch.lectures_total) : 0}%) · ${row.watch.minutes}د</span>` : ''}
                 ${parentWaButton(p.id, p.parent_phone || (row.watch && row.watch.parent_phone), 'course')}
                 <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'}">
                     ${isActive ? 'مفعل' : 'معطل'}
@@ -3957,8 +3957,8 @@ async function fetchHonorRollArchives() {
 // ===== تقرير ولي الأمر عبر واتساب =====
 function parentWaButton(studentId, parentPhone, mode) {
     const ok = !!ParentReport.normalizePhone(parentPhone);
-    if (!ok) return `<button disabled title="${parentPhone ? 'رقم ولي الأمر غير صالح' : 'لا يوجد رقم لولي الأمر'}" class="bg-gray-100 text-gray-400 px-3 py-1.5 rounded-xl text-[11px] font-black cursor-not-allowed"><i class="fa-brands fa-whatsapp"></i> ${parentPhone ? 'رقم غير صالح' : 'لا يوجد رقم'}</button>`;
-    return `<button onclick="${mode === 'course' ? `openParentReport('${studentId}', ${currentReportCourseId})` : `openParentReport('${studentId}')`}" title="${mode === 'course' ? 'تقرير هذا الكورس فقط' : ''}" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-xl text-[11px] font-black active:scale-95"><i class="fa-brands fa-whatsapp"></i> ${mode === 'course' ? '' : 'واتساب ولي الأمر'}</button>`;
+    if (!ok) return `<button disabled title="${parentPhone ? 'رقم ولي الأمر غير صالح' : 'لا يوجد رقم لولي الأمر'}" class="bg-gray-100 text-gray-400 ${mode === 'course' ? 'w-8 h-8 shrink-0' : 'px-3 py-1.5'} rounded-xl text-[11px] font-black cursor-not-allowed"><i class="fa-brands fa-whatsapp"></i>${mode === 'course' ? '' : (parentPhone ? ' رقم غير صالح' : ' لا يوجد رقم')}</button>`;
+    return `<button onclick="${mode === 'course' ? `openParentReport('${studentId}', ${currentReportCourseId})` : `openParentReport('${studentId}')`}" title="${mode === 'course' ? 'إرسال تقرير هذا الكورس لولي الأمر عبر واتساب' : ''}" class="bg-green-600 hover:bg-green-700 text-white ${mode === 'course' ? 'w-8 h-8 shrink-0' : 'px-3 py-1.5'} rounded-xl text-[11px] font-black active:scale-95"><i class="fa-brands fa-whatsapp"></i> ${mode === 'course' ? '' : 'واتساب ولي الأمر'}</button>`;
 }
 async function openParentReport(studentId, courseId) {
     try {
