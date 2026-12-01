@@ -534,6 +534,7 @@ button, input, select, textarea {
 <button id="tab-archive-btn" onclick="switchPanel('archive')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
 <i class="fa-solid fa-box-archive text-amber-500"></i> الأرشيف الأكاديمي
 </button>
+<button id="tab-stats-btn" onclick="switchPanel('stats')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95"><i class="fa-solid fa-chart-pie"></i> الإحصائيات</button>
 <button id="tab-compete-btn" onclick="switchPanel('compete')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95"><i class="fa-solid fa-trophy"></i> المنافسة</button>
 <button id="tab-watch-btn" onclick="switchPanel('watch')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
 <i class="fa-solid fa-chart-line text-emerald-500"></i> متابعة المشاهدة
@@ -1004,6 +1005,7 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
 </div>
 
 <!-- لوحة متابعة المشاهدة -->
+<div id="panel-stats" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up"></div>
 <div id="panel-compete" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up"></div>
 
 <div id="panel-watch" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up">
@@ -1396,7 +1398,7 @@ function showNotification(message, type = 'success') {
 // إدارة التنقل بين اللوحات الرئيسية (Switch Panels)
 // ==========================================
 function switchPanel(panelId) {
-    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'compete', 'watch', 'live'];
+    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'stats', 'compete', 'watch', 'live'];
     panels.forEach(id => {
         const p = document.getElementById(`panel-${id}`);
         const btn = document.getElementById(`tab-${id}-btn`);
@@ -1425,6 +1427,8 @@ function switchPanel(panelId) {
         loadLiveRoomData();
     } else if (panelId === 'archive') {
         loadArchivePanelData();
+    } else if (panelId === 'stats') {
+        loadStatsPanel();
     } else if (panelId === 'compete') {
         loadCompetePanel();
     } else if (panelId === 'watch') {
@@ -4532,6 +4536,7 @@ async function clearChatScreen() {
 <script src="js/course-cert.js"></script>
 <script src="js/admin-course-certs.js"></script>
 <script src="js/admin-compete.js"></script>
+<script src="js/admin-stats.js"></script>
 <script src="js/chat-link.js"></script>
 <script src="js/push-subscribe.js"></script>
 <script src="js/admin-push.js"></script>
