@@ -173,7 +173,7 @@
         b.onclick = async function () {
           b.textContent = 'جاري النسخ...';
           try {
-            var qr = await _supabase.from('questions').select('id, question_text, points, passage, question_type, created_at, options(option_text, is_correct, id)').eq('exam_id', x.id).order('created_at');
+            var qr = await _supabase.rpc('admin_get_exam_questions', { p_exam_id: x.id });
             if (qr.error) throw qr.error;
             var qs = (qr.data || []).map(function (q) {
               return { text: q.question_text, points: q.points, passage: q.passage, type: q.question_type === 'essay' ? 'essay' : 'mcq',
