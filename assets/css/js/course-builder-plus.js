@@ -150,7 +150,7 @@
     var c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
     var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
     var d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-    for (var i = 0; i < a.length; i += 4) { var y = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; y = (y - 128) * 1.35 + 128 + 10; y = y > 235 ? 255 : (y < 70 ? 0 : y); a[i] = a[i + 1] = a[i + 2] = y; }
+    for (var i = 0; i < a.length; i += 4) { var y = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; y = y > 170 ? 255 : (y < 90 ? 0 : y); a[i] = a[i + 1] = a[i + 2] = y; }
     g.putImageData(d, 0, 0); return c;
   }
   async function readImage(file, onStatus) {
