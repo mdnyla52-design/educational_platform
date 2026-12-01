@@ -193,6 +193,7 @@
   /* ================= 4) أدوات على الأسئلة والأجزاء ================= */
   var style = document.createElement('style');
   style.textContent = '.opt-correct{width:1.3rem!important;height:1.3rem!important}.q-tool{min-width:1.9rem;height:1.9rem}#courseForm textarea,#courseForm input[type=text],#courseForm input[type=url],#courseForm input[type=number]{font-size:16px}@media(min-width:640px){#courseForm textarea,#courseForm input[type=text],#courseForm input[type=url],#courseForm input[type=number]{font-size:inherit}}';
+  style.textContent += '@media(max-width:639px){#panel-course>div{padding:.75rem!important}#step-builder{padding:.65rem!important}#lecture-parts-container>div{padding:.6rem!important}#lecture-parts-container .question-block>div:last-child{padding:.5rem!important}}';
   document.head.appendChild(style);
 
   var origCreateQ = window.createQuestionBlock;
