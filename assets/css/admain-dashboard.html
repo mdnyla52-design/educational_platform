@@ -2305,18 +2305,13 @@ async function openCourseStudentsModal(courseId, courseTitle) {
     try {
         const { data, error } = await _supabase
             .from('course_subscriptions')
-            .select('id, status, created_at, profiles(id, full_name, student_code, student_phone, parent_phone, stage)')
+            .select('id, status, created_at, profiles(id, full_name, student_code, student_phone, stage)')
             .eq('course_id', courseId)
             .order('created_at', { ascending: false });
 
         if (error) throw error;
 
         currentCourseStudentsData = data || [];
-        try {
-            const { data: ws } = await _supabase.rpc('admin_course_subscribers', { p_course: courseId });
-            const m = {}; (ws || []).forEach(w => { m[w.student_id] = w; });
-            currentCourseStudentsData.forEach(r => { r.watch = m[r.profiles && r.profiles.id] || null; });
-        } catch (e2) { console.warn('watch stats', e2); }
         renderCourseStudentsList(currentCourseStudentsData);
     } catch (e) {
         console.error(e);
@@ -2352,11 +2347,9 @@ function renderCourseStudentsList(rows) {
                         <span>${p.student_phone || '---'}</span>
                         ${p.stage ? `<span>${formatStage(p.stage)}</span>` : ''}
                     </div>
-                    ${row.watch ? `<span title="محاضرات أكملها من إجمالي الكورس | دقائق المشاهدة الفعلية" class="inline-block mt-1 px-2 py-0.5 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">🎬 ${row.watch.lectures_done}/${row.watch.lectures_total} (${row.watch.lectures_total ? Math.round(row.watch.lectures_done * 100 / row.watch.lectures_total) : 0}%) · ${row.watch.minutes}د</span>` : ''}
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                ${parentWaButton(p.id, p.parent_phone || (row.watch && row.watch.parent_phone), 'course')}
                 <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'}">
                     ${isActive ? 'مفعل' : 'معطل'}
                 </span>
@@ -2436,9 +2429,10 @@ async function openCourseStudentReportModal(studentId) {
     `;
 
     try {
-        const [{ data: profile }, { data: results }] = await Promise.all([
+        const [{ data: profile }, { data: results }, { data: cr }] = await Promise.all([
             _supabase.from('profiles').select('*').eq('id', studentId).single(),
-            _supabase.from('student_results').select('*, exams!inner(title, course_id)').eq('student_id', studentId).eq('exams.course_id', courseId)
+            _supabase.from('student_results').select('*, exams!inner(title, course_id)').eq('student_id', studentId).eq('exams.course_id', courseId),
+            _supabase.rpc('admin_student_course_report', { p_student: studentId, p_course: courseId })
         ]);
 
         document.getElementById('reportModalStudentName').innerText = profile?.full_name || 'بيانات الطالب';
@@ -2481,6 +2475,19 @@ async function openCourseStudentReportModal(studentId) {
                     <span class="text-[10px] text-gray-400 font-bold block">إجمالي نقاط الطالب العامة</span>
                     <span class="text-xl font-black text-amber-600 block">${profile?.total_points || 0} نقطة</span>
                 </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-gray-200 space-y-3">
+                <h4 class="text-xs font-black text-slate-900"><i class="fa-solid fa-clapperboard text-amber-500 ml-1"></i> المشاهدة في هذا الكورس:</h4>
+                ${cr ? `
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-amber-50 rounded-xl p-3 border border-amber-100"><span class="text-[10px] text-gray-500 font-bold block">أكمل</span><span class="font-black text-amber-700 text-sm">${cr.lectures_done}/${cr.lectures_total}</span></div>
+                    <div class="bg-amber-50 rounded-xl p-3 border border-amber-100"><span class="text-[10px] text-gray-500 font-bold block">النسبة</span><span class="font-black text-amber-700 text-sm">${cr.lectures_total ? Math.round(cr.lectures_done * 100 / cr.lectures_total) : 0}%</span></div>
+                    <div class="bg-amber-50 rounded-xl p-3 border border-amber-100"><span class="text-[10px] text-gray-500 font-bold block">دقائق فعلية</span><span class="font-black text-amber-700 text-sm">${cr.minutes}</span></div>
+                </div>
+                ${(cr.lectures || []).map(l => `<div class="flex justify-between text-[11px] font-bold text-gray-600"><span class="truncate ml-2">${escapeHtml(l.title || '')}</span><span class="text-amber-700 shrink-0">${Math.round(l.percent)}%</span></div>`).join('')}
+                <p class="text-[10px] text-gray-400 font-semibold">تسجيل المشاهدة الفعلية بدأ من ١ ديسمبر ٢٠٢٦</p>` : '<p class="text-[11px] text-gray-400 font-bold">تعذر تحميل بيانات المشاهدة.</p>'}
+                <div class="pt-1">${parentWaButton(studentId, profile?.parent_phone, 'modal')}</div>
             </div>
 
             <div class="bg-white p-5 rounded-2xl border border-gray-200 space-y-3">
@@ -3957,8 +3964,8 @@ async function fetchHonorRollArchives() {
 // ===== تقرير ولي الأمر عبر واتساب =====
 function parentWaButton(studentId, parentPhone, mode) {
     const ok = !!ParentReport.normalizePhone(parentPhone);
-    if (!ok) return `<button disabled title="${parentPhone ? 'رقم ولي الأمر غير صالح' : 'لا يوجد رقم لولي الأمر'}" class="bg-gray-100 text-gray-400 ${mode === 'course' ? 'w-8 h-8 shrink-0' : 'px-3 py-1.5'} rounded-xl text-[11px] font-black cursor-not-allowed"><i class="fa-brands fa-whatsapp"></i>${mode === 'course' ? '' : (parentPhone ? ' رقم غير صالح' : ' لا يوجد رقم')}</button>`;
-    return `<button onclick="${mode === 'course' ? `openParentReport('${studentId}', ${currentReportCourseId})` : `openParentReport('${studentId}')`}" title="${mode === 'course' ? 'إرسال تقرير هذا الكورس لولي الأمر عبر واتساب' : ''}" class="bg-green-600 hover:bg-green-700 text-white ${mode === 'course' ? 'w-8 h-8 shrink-0' : 'px-3 py-1.5'} rounded-xl text-[11px] font-black active:scale-95"><i class="fa-brands fa-whatsapp"></i> ${mode === 'course' ? '' : 'واتساب ولي الأمر'}</button>`;
+    if (!ok) return `<button disabled title="${parentPhone ? 'رقم ولي الأمر غير صالح' : 'لا يوجد رقم لولي الأمر'}" class="bg-gray-100 text-gray-400 ${mode === 'modal' ? 'w-full py-2.5' : 'px-3 py-1.5'} rounded-xl text-[11px] font-black cursor-not-allowed"><i class="fa-brands fa-whatsapp"></i>${parentPhone ? ' رقم ولي الأمر غير صالح' : ' لا يوجد رقم لولي الأمر'}</button>`;
+    return `<button onclick="${mode === 'modal' ? `openParentReport('${studentId}', ${currentReportCourseId})` : `openParentReport('${studentId}')`}" title="${mode === 'modal' ? 'تقرير هذا الكورس فقط' : ''}" class="bg-green-600 hover:bg-green-700 text-white ${mode === 'modal' ? 'w-full py-2.5' : 'px-3 py-1.5'} rounded-xl text-[11px] font-black active:scale-95"><i class="fa-brands fa-whatsapp"></i> ${mode === 'modal' ? 'إرسال تقرير هذا الكورس لولي الأمر (واتساب)' : 'واتساب ولي الأمر'}</button>`;
 }
 async function openParentReport(studentId, courseId) {
     try {
