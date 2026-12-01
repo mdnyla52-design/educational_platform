@@ -20,3 +20,14 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req).then((r) => r || fetch(req)));
   }
 });
+
+// إشعارات الموبايل (Web Push)
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json(); } catch (_) { d = { title: 'منصة العلم والإيمان', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'منصة العلم والإيمان', { body: d.body || '', icon: '/assets/icons/icon-192.png', badge: '/assets/icons/icon-192.png', tag: d.tag || undefined, dir: 'rtl', lang: 'ar', data: { url: d.url || '/student-dashboard.html' } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/student-dashboard.html';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { for (const c of cs) { if ('focus' in c) { c.navigate(url); return c.focus(); } } return self.clients.openWindow(url); }));
+});
