@@ -299,6 +299,16 @@
                             </div>
                         </div>
 
+                        <!-- كود الخصم (للتحويل فقط؛ كروت السنتر مدفوعة مسبقًا) -->
+                        <div id="coupon-box" class="space-y-1.5 p-3.5 rounded-xl sm:rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/40">
+                            <label class="text-[11px] sm:text-xs font-bold text-emerald-900 block pr-1"><i class="fa-solid fa-tag ml-1"></i>عندك كود خصم؟</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="coupon_input" autocomplete="off" placeholder="اكتب الكود هنا" class="flex-1 min-w-0 px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm font-black tracking-wider uppercase focus:outline-none focus:border-emerald-500">
+                                <button type="button" id="coupon-apply" onclick="applyCoupon()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black active:scale-95 transition-all whitespace-nowrap">تطبيق</button>
+                            </div>
+                            <p id="coupon-msg" class="text-[11px] font-bold min-h-[1rem]"></p>
+                        </div>
+
                         <button type="submit" id="submit-btn" class="w-full mt-5 sm:mt-6 bg-slate-900 hover:bg-slate-950 text-white font-black py-3.5 sm:py-4 rounded-xl shadow-md transition-all text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.98]">
                             <i id="btn-icon" class="fa-solid fa-paper-plane text-[10px] sm:text-xs"></i>
                             <span id="submit-btn-text">تأكيد التحويل وإرسال الطلب للأدمن</span>
@@ -334,6 +344,11 @@
                             <span>المرفقات والاختبارات الإجبارية</span>
                             <span class="text-emerald-400 font-bold">مجاناً بالكامل</span>
                         </div>
+                        <div id="discount-row" class="hidden flex justify-between">
+                            <span id="discount-label">خصم</span>
+                            <span id="discount-amount" class="text-amber-300 font-bold">0 ج.م</span>
+                        </div>
+                        <div id="bundle-courses" class="hidden space-y-1 text-[10px] sm:text-[11px] text-gray-300 font-semibold"></div>
                         <div class="flex justify-between border-t border-white/10 pt-3 text-xs sm:text-sm font-black text-white">
                             <span>إجمالي المبلغ المطلوب تحويله</span>
                             <span id="course-price-total" class="text-emerald-400 text-sm sm:text-base">0 ج.م</span>
@@ -360,6 +375,57 @@
         const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         let currentPaymentType = 'vodafone';
+        let appliedQuote = null; // نتيجة معاينة السعر من السيرفر (للعرض فقط، السيرفر بيعيد الحساب عند الإرسال)
+        function getBundleIdFromUrl() {
+            const b = new URLSearchParams(window.location.search).get('bundle_id');
+            const n = Number(b);
+            return b && !Number.isNaN(n) ? n : null;
+        }
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+        function money(n) { return (Math.round(Number(n) * 100) / 100) + ' ج.م'; }
+        function setAmounts(v) {
+            ['vodafone-amount', 'etisalat-amount'].forEach(id => { const el = document.getElementById(id); if (el) el.value = v; });
+        }
+        function renderTotals(base, final, label) {
+            document.getElementById('course-price-base').innerText = money(base);
+            document.getElementById('course-price-total').innerText = money(final);
+            const row = document.getElementById('discount-row');
+            if (final < base) {
+                row.classList.remove('hidden');
+                document.getElementById('discount-label').innerText = label || 'خصم';
+                document.getElementById('discount-amount').innerText = '- ' + money(base - final);
+            } else row.classList.add('hidden');
+            setAmounts(final);
+        }
+        async function applyCoupon() {
+            const input = document.getElementById('coupon_input');
+            const msg = document.getElementById('coupon-msg');
+            const code = (input.value || '').trim();
+            const courseId = getCourseIdFromUrl(), bundleId = getBundleIdFromUrl();
+            if (!code) { appliedQuote = null; msg.textContent = ''; if (basePrice != null) renderTotals(basePrice, basePrice); return; }
+            const btn = document.getElementById('coupon-apply');
+            btn.disabled = true; msg.className = 'text-[11px] font-bold text-gray-500'; msg.textContent = 'جاري التحقق...';
+            try {
+                const { data, error } = await _supabase.rpc('quote_price', { p_course_id: courseId, p_bundle_id: bundleId, p_code: code });
+                if (error) throw error;
+                if (!data || !data.ok) {
+                    appliedQuote = null;
+                    msg.className = 'text-[11px] font-bold text-red-600';
+                    msg.textContent = (data && data.error) || 'الكود غير صالح';
+                    if (basePrice != null) renderTotals(basePrice, basePrice);
+                } else {
+                    appliedQuote = data;
+                    msg.className = 'text-[11px] font-bold text-emerald-700';
+                    msg.textContent = '✅ تم تطبيق الخصم: وفّرت ' + money(data.discount) + '. السعر بعد الخصم ' + money(data.final);
+                    renderTotals(data.base, data.final, 'خصم (' + data.code + ')');
+                }
+            } catch (e) {
+                msg.className = 'text-[11px] font-bold text-red-600';
+                msg.textContent = 'تعذر التحقق من الكود، حاول مرة أخرى.';
+            }
+            btn.disabled = false;
+        }
+        let basePrice = null;
         let isCourseLoaded = false;
 
         function getCourseIdFromUrl() {
@@ -372,7 +438,34 @@
 
         async function fetchAndShowCourseDetails() {
             const courseId = getCourseIdFromUrl();
+            const bundleId = getBundleIdFromUrl();
             const submitBtn = document.getElementById('submit-btn');
+
+            if (bundleId && !courseId) {
+                try {
+                    const { data: b, error: bErr } = await _supabase.from('bundles').select('*').eq('id', bundleId).eq('is_active', true).maybeSingle();
+                    if (bErr) throw bErr;
+                    if (!b) throw new Error('الباقة غير متاحة');
+                    const { data: cs } = await _supabase.from('courses').select('id,title,price').in('id', b.course_ids);
+                    isCourseLoaded = true;
+                    basePrice = Number(b.price) || 0;
+                    document.getElementById('course-summary-title').innerText = '📦 ' + b.title;
+                    document.getElementById('course-summary-subtitle').innerText = `باقة تضم ${b.course_ids.length} كورسات، بتتفعل كلها مرة واحدة`;
+                    const bc = document.getElementById('bundle-courses');
+                    bc.classList.remove('hidden');
+                    bc.innerHTML = (cs || []).map(c => '<div>• ' + esc(c.title) + '</div>').join('');
+                    // كروت السنتر مخصصة لكورس واحد، فمش متاحة للباقات
+                    document.getElementById('tab-center').classList.add('hidden');
+                    document.getElementById('tab-vodafone').parentElement.classList.remove('grid-cols-3');
+                    document.getElementById('tab-vodafone').parentElement.classList.add('grid-cols-2');
+                    renderTotals(basePrice, basePrice);
+                } catch (e) {
+                    document.getElementById('course-summary-title').innerText = 'الباقة غير متاحة';
+                    document.getElementById('course-summary-subtitle').innerText = 'ممكن تكون اتوقفت أو الرابط غير صحيح';
+                    if (submitBtn) submitBtn.disabled = true;
+                }
+                return;
+            }
 
             if (!courseId) {
                 document.getElementById('course-summary-title').innerText = 'خطأ في تحديد الكورس';
@@ -396,6 +489,7 @@
                     document.getElementById('course-summary-title').innerText = course.title || 'كورس غير مسمى';
                     document.getElementById('course-summary-subtitle').innerText = `${course.stage || 'المرحلة التعليمية'}`;
                     
+                    basePrice = Number(course.price) || 0;
                     const priceText = `${course.price || 0} ج.م`;
                     document.getElementById('course-price-base').innerText = priceText;
                     document.getElementById('course-price-total').innerText = priceText;
@@ -448,6 +542,8 @@
             const ePhone = document.getElementById('etisalat-phone');
             const eAmount = document.getElementById('etisalat-amount');
             const cCode = document.getElementById('center_code_input');
+            const couponBox = document.getElementById('coupon-box');
+            if (couponBox) couponBox.classList.toggle('hidden', type === 'center');
 
             if (type === 'vodafone') {
                 tabVodafone.className = "tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-3 px-1 sm:px-4 rounded-xl text-[10px] sm:text-xs font-black bg-white text-red-600 shadow-md border border-red-200/40 active:scale-95";
@@ -575,17 +671,20 @@
                 if (userError || !user) throw new Error('برجاء تسجيل الدخول أولاً للحفظ.');
 
                 const courseId = getCourseIdFromUrl();
-                if (!courseId) throw new Error('لم يتم تحديد الكورس المطلوب بشكل صحيح.');
+                const bundleId = getBundleIdFromUrl();
+                if (!courseId && !bundleId) throw new Error('لم يتم تحديد الكورس المطلوب بشكل صحيح.');
 
-                const { data: existingSub, error: checkErr } = await _supabase
-                    .from('course_subscriptions')
-                    .select('id')
-                    .eq('student_id', user.id)
-                    .eq('course_id', courseId)
-                    .maybeSingle();
+                if (!bundleId) {
+                    const { data: existingSub, error: checkErr } = await _supabase
+                        .from('course_subscriptions')
+                        .select('id')
+                        .eq('student_id', user.id)
+                        .eq('course_id', courseId)
+                        .maybeSingle();
 
-                if (checkErr) throw checkErr;
-                if (existingSub) throw new Error('أنت مشترك بالفعل في هذا الكورس!');
+                    if (checkErr) throw checkErr;
+                    if (existingSub) throw new Error('أنت مشترك بالفعل في هذا الكورس!');
+                }
 
                 if (currentPaymentType === 'center') {
                     const centerCode = document.getElementById('center_code_input').value.trim();
@@ -638,6 +737,10 @@
         }
 
         async function handleWalletSubscription(studentId, courseId, phone) {
+            const typedCode = (document.getElementById('coupon_input').value || '').trim().toUpperCase();
+            if (typedCode && (!appliedQuote || String(appliedQuote.code).toUpperCase() !== typedCode)) {
+                throw new Error('اضغط "تطبيق" عشان نتأكد من كود الخصم قبل الإرسال.');
+            }
             const receiptFileInput = document.getElementById('receipt-file');
             if (!receiptFileInput.files || receiptFileInput.files.length === 0) {
                 throw new Error('برجاء رفع لقطة شاشة لإيصال تحويل المبلغ أولاً.');
@@ -645,7 +748,7 @@
 
             const file = receiptFileInput.files[0];
             const fileExt = file.name.split('.').pop();
-            const cleanFileName = `${studentId}_c${courseId}_${Date.now()}.${fileExt}`;
+            const cleanFileName = `${studentId}_c${courseId || 'b' + getBundleIdFromUrl()}_${Date.now()}.${fileExt}`;
             const filePath = `receipts/${cleanFileName}`;
 
             const { error: uploadError } = await _supabase.storage
@@ -669,7 +772,9 @@
                 .from('subscription_requests')
                 .insert({
                     student_id: studentId,
-                    course_id: courseId,
+                    course_id: courseId || null,
+                    bundle_id: getBundleIdFromUrl() || null,
+                    coupon_code: (document.getElementById('coupon_input').value || '').trim() || null,
                     payment_method: currentPaymentType,
                     sender_phone: phone,
                     amount_paid: Number(amount),
@@ -677,7 +782,7 @@
                     status: 'pending'
                 });
 
-            if (insertError) throw insertError;
+            if (insertError) throw new Error(insertError.message || 'تعذر إرسال الطلب');
 
             showNotification('✅ تم إرسال بيانات التحويل بنجاح! سيقوم الدعم الفني بمطابقتها وتفعيل حسابك.', 'success');
             setTimeout(() => window.location.href = 'student-dashboard.html', 2000);

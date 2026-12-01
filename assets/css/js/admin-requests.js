@@ -47,12 +47,30 @@
     var tbody = document.getElementById('pending-subscriptions-table');
     await origLoad();
     try {
-      var q = await _supabase.from('subscription_requests').select('id, receipt_url').eq('status', 'pending');
-      var map = {}; (q.data || []).forEach(function (r) { map[r.id] = r.receipt_url; });
+      var q = await _supabase.from('subscription_requests').select('id, receipt_url, amount_paid, expected_price, original_price, coupon_code, bundle_id').eq('status', 'pending');
+      var map = {}, info = {}; (q.data || []).forEach(function (r) { map[r.id] = r.receipt_url; info[r.id] = r; });
+      var bids = (q.data || []).map(function (r) { return r.bundle_id; }).filter(Boolean);
+      var btitle = {};
+      if (bids.length) { var bq = await _supabase.from('bundles').select('id,title,course_ids').in('id', bids); (bq.data || []).forEach(function (b) { btitle[b.id] = b; }); }
       tbody.querySelectorAll('tr').forEach(function (tr) {
         var b = tr.querySelector('button[onclick^="approveSubscription"]'); if (!b) return;
         var id = (b.getAttribute('onclick').match(/'([^']+)'/) || [])[1];
         var cell = tr.children[3]; if (!cell || cell.querySelector('.rq-view')) return;
+        var inf = info[id];
+        if (inf) {
+          var courseCell = tr.children[2];
+          if (inf.bundle_id && btitle[inf.bundle_id] && courseCell && !courseCell.querySelector('.rq-bundle')) {
+            var bd = document.createElement('div'); bd.className = 'rq-bundle'; bd.style.cssText = 'font-size:11px;color:#059669;font-weight:800;margin-top:3px';
+            bd.textContent = '📦 باقة: ' + btitle[inf.bundle_id].title + ' (' + btitle[inf.bundle_id].course_ids.length + ' كورسات)'; courseCell.appendChild(bd);
+          }
+          if (inf.expected_price != null) {
+            var ex = document.createElement('div'); ex.className = 'rq-exp';
+            var low = Number(inf.amount_paid || 0) < Number(inf.expected_price);
+            ex.style.cssText = 'font-size:11px;font-weight:800;margin-top:3px;color:' + (low ? '#dc2626' : '#475569');
+            ex.textContent = 'المطلوب: ' + inf.expected_price + ' ج.م' + (inf.coupon_code ? ' (كوبون ' + inf.coupon_code + '، السعر الأصلي ' + inf.original_price + ')' : '') + (low ? ' ⚠ المبلغ المحوّل أقل من المطلوب' : '');
+            cell.appendChild(ex);
+          }
+        }
         var btn = document.createElement('button');
         btn.className = 'rq-view';
         btn.setAttribute('onclick', "rqView('" + id + "')");
