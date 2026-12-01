@@ -347,7 +347,7 @@
 
         // مستخدم مسجل دخوله بالفعل؟ وجهه للرئيسية بدل عرض فورم إنشاء حساب جديد
         supabaseClient.auth.getSession().then(({ data: { session } }) => {
-            if (session) window.location.replace('index.html');
+            if (session) window.location.replace(sessionStorage.getItem('pending_redeem') ? 'redeem.html' : 'index.html');
         });
 
         // دالة التحقق من صحة رقم الهاتف المصري

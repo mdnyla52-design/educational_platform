@@ -13,25 +13,33 @@ html,body{margin:0;background:#e8ece9;font-family:Cairo,'Noto Sans Arabic',Tahom
 .bar button{background:#c9a24a;color:#10372d;cursor:pointer}
 .bar .info{font-size:12px;opacity:.9;flex:1}
 .msg{padding:40px;text-align:center;font-weight:800}
-.sheet{width:210mm;height:297mm;margin:12px auto;background:#fff;padding:13.5mm 10mm;display:grid;grid-template-columns:repeat(2,95mm);grid-template-rows:repeat(5,54mm);page-break-after:always;break-after:page;box-shadow:0 4px 20px rgba(0,0,0,.18)}
-.cell{width:95mm;height:54mm;position:relative;border:.2mm dashed #9aa5a0;padding:2.2mm}
+.sheet{width:210mm;height:297mm;margin:12px auto;background:#fff;padding:12.5mm 10mm;display:grid;grid-template-columns:repeat(2,95mm);grid-template-rows:repeat(4,68mm);page-break-after:always;break-after:page;box-shadow:0 4px 20px rgba(0,0,0,.18)}
+.cell{width:95mm;height:68mm;position:relative;border:.2mm dashed #9aa5a0;padding:2.2mm}
 .cell:before,.cell:after{content:"";position:absolute;background:#9aa5a0}
-.card{width:100%;height:100%;border-radius:3mm;background:linear-gradient(135deg,#fffdf6 0%,#f6efdc 100%);border:.5mm solid #b8924a;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:2mm 3mm 2mm}
+.card{width:100%;height:100%;justify-content:flex-start;border-radius:3mm;background:linear-gradient(135deg,#fffdf6 0%,#f6efdc 100%);border:.5mm solid #b8924a;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:2mm 3mm 2mm}
 .card:before{content:"";position:absolute;inset:1mm;border:.2mm solid rgba(184,146,74,.55);border-radius:2.2mm;pointer-events:none}
 .head{display:flex;align-items:center;gap:2.4mm}
-.logo{width:15mm;height:15mm;object-fit:contain;flex:none;mix-blend-mode:multiply}
+.logo{width:14mm;height:14mm;object-fit:contain;flex:none;mix-blend-mode:multiply}
 .title{flex:1;line-height:1.15}
 .title b{display:block;font-size:11.5pt;font-weight:900;color:#0f3d33}
-.title span{font-size:7.2pt;font-weight:700;color:#8a6a2c;letter-spacing:.2pt}
+.title span{font-size:7.4pt;font-weight:700;color:#8a6a2c;letter-spacing:.2pt}
 .val{flex:none;text-align:center;background:#0f3d33;color:#f3dd9b;border-radius:2mm;padding:1.2mm 3mm;line-height:1.1}
 .val small{display:block;font-size:6pt;font-weight:600;opacity:.9}
 .val b{font-size:12pt;font-weight:900}
-.course{margin-top:1.2mm;font-size:8.4pt;font-weight:800;color:#2d4a41;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.course i{font-style:normal;color:#8a6a2c;font-weight:700}
-.scratch{margin-top:auto;border-radius:2mm;border:.3mm dashed #7b8782;background:repeating-linear-gradient(45deg,#d9dede,#d9dede 1.4mm,#cfd5d5 1.4mm,#cfd5d5 2.8mm);padding:1.4mm 2mm;text-align:center}
-.scratch small{display:block;font-size:5.8pt;font-weight:700;color:#4d5a55}
-.code{direction:ltr;font-family:'DejaVu Sans Mono','Courier New',monospace;font-weight:800;font-size:17pt;letter-spacing:1.6pt;color:#10372d;line-height:1.15;background:rgba(255,255,255,.88);border-radius:1.4mm;margin-top:.6mm;padding:.4mm 0}
-.how{margin-top:1.3mm;font-size:6.2pt;font-weight:700;color:#4d5a55;text-align:center}
+.cbox{margin-top:1.4mm;text-align:center;padding:1mm 2mm;border-top:.25mm solid rgba(184,146,74,.6);border-bottom:.25mm solid rgba(184,146,74,.6)}
+.cbox small{display:block;font-size:6pt;font-weight:700;color:#8a6a2c;letter-spacing:.3pt}
+.cbox b{display:block;font-size:10.5pt;font-weight:900;color:#0f3d33;line-height:1.25;margin:.2mm 0 1mm}
+.chips{display:flex;justify-content:center;gap:1.4mm;flex-wrap:wrap}
+.chips span{font-size:6.4pt;font-weight:800;color:#0f3d33;background:rgba(15,61,51,.07);border:.2mm solid rgba(15,61,51,.25);border-radius:5mm;padding:.3mm 2.2mm}
+.chips span.g{background:rgba(184,146,74,.16);border-color:rgba(184,146,74,.7);color:#6b5120}
+.scratch{margin-top:2mm;border-radius:2mm;border:.3mm dashed #7b8782;background:repeating-linear-gradient(45deg,#d9dede,#d9dede 1.4mm,#cfd5d5 1.4mm,#cfd5d5 2.8mm);padding:1.2mm 2mm;display:flex;align-items:center;gap:3mm}
+.qr{width:20mm;height:20mm;background:#fff;border-radius:1.2mm;padding:1mm;flex:none}
+.qr svg{width:100%;height:100%;display:block}
+.side{flex:1;text-align:center;line-height:1.25}
+.side b{display:block;font-size:8.6pt;font-weight:900;color:#0f3d33}
+.side small{display:block;font-size:6.2pt;font-weight:700;color:#3f4d48}
+.code{direction:ltr;font-family:'DejaVu Sans Mono','Courier New',monospace;font-weight:800;font-size:9.5pt;letter-spacing:.8pt;color:#10372d;background:rgba(255,255,255,.9);border-radius:1.2mm;margin-top:1mm;padding:.5mm 0}
+.how{margin-top:1mm;font-size:6pt;font-weight:700;color:#4d5a55;text-align:center}
 .demo{position:fixed;left:8px;bottom:8px;background:#b91c1c;color:#fff;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:800}
 @media print{html,body{background:#fff}.bar,.demo{display:none!important}.sheet{margin:0;box-shadow:none}}
 </style>
@@ -45,6 +53,7 @@ html,body{margin:0;background:#e8ece9;font-family:Cairo,'Noto Sans Arabic',Tahom
   <span class="info" id="info">جاري تحميل الأكواد...</span>
 </div>
 <div id="out"></div>
+<script src="js/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SB_URL='https://qevjftfnxcelrlsunagq.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884';
@@ -52,25 +61,37 @@ const params=new URLSearchParams(location.search), DEMO=params.get('demo')==='1'
 const out=document.getElementById('out'), info=document.getElementById('info');
 let ALL=[];
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+const BASE=location.protocol.indexOf('http')===0?location.origin:'https://educational-platform-eta-one.vercel.app';
+function qrSvg(c){
+  const url=BASE+'/redeem.html#c='+encodeURIComponent(c.code)+(c.course_id?'&k='+encodeURIComponent(c.course_id):'');
+  const q=qrcode(0,'M'); q.addData(url); q.make();
+  return q.createSvgTag({cellSize:4,margin:0,scalable:true});
+}
+function chips(c){
+  const a=[];
+  if(c.stage)a.push('<span>'+esc(c.stage)+'</span>');
+  if(c.term)a.push('<span>'+esc(c.term)+'</span>');
+  if(c.days)a.push('<span class="g">صلاحية '+(c.days==365?'سنة كاملة':esc(c.days)+' يوم')+'</span>');
+  return a.join('')||'<span>كورس من المنصة</span>';
+}
 function card(c){
   return '<div class="cell"><div class="card">'+
    '<div class="head"><img class="logo" src="assets/icons/logo-card.png" alt="">'+
-   '<div class="title"><b>كارت تفعيل كورس</b><span>سلسلة العلم والإيمان</span></div>'+
+   '<div class="title"><b>كارت تفعيل كورس</b><span>الأستاذ مجدي شافعي</span></div>'+
    '<div class="val"><small>القيمة</small><b>'+esc(c.price)+' ج.م</b></div></div>'+
-   '<div class="course"><i>الكورس: </i>'+esc(c.title||'يحدده الأستاذ عند الاشتراك')+'</div>'+
-   '<div class="scratch"><small>كود الشحن</small><div class="code">'+esc(c.code)+'</div></div>'+
-   '<div class="how">ادخل المنصة ← اشتراك ← كود السنتر ← اكتب الكود</div>'+
+   '<div class="cbox"><small>الكورس</small><b>'+esc(c.title||'يحدده الأستاذ عند الاشتراك')+'</b><div class="chips">'+chips(c)+'</div></div>'+
+   '<div class="scratch"><div class="qr">'+qrSvg(c)+'</div><div class="side"><b>امسح الكود بكاميرا الموبايل</b><small>أو اكتب الكود يدويًا في صفحة الاشتراك</small><div class="code">'+esc(c.code)+'</div></div></div>'+
   '</div></div>';
 }
 function render(){
   const cr=document.getElementById('fCourse').value, pr=document.getElementById('fPrice').value;
   const list=ALL.filter(c=>(!cr||String(c.course_id)===cr)&&(!pr||String(c.price)===pr));
   let html='';
-  for(let i=0;i<list.length;i+=10){
-    html+='<div class="sheet">'+list.slice(i,i+10).map(card).join('')+'</div>';
+  for(let i=0;i<list.length;i+=8){
+    html+='<div class="sheet">'+list.slice(i,i+8).map(card).join('')+'</div>';
   }
   out.innerHTML=html||'<div class="msg">لا توجد أكواد غير مستخدمة بالفلتر ده.</div>';
-  info.textContent=list.length+' كارت | '+Math.ceil(list.length/10)+' صفحة A4 (10 كروت في الصفحة) | الأكواد غير المستخدمة فقط';
+  info.textContent=list.length+' كارت | '+Math.ceil(list.length/8)+' صفحة A4 (8 كروت في الصفحة) | الأكواد غير المستخدمة فقط | الـQR فيه الكود، اطبع واحفظ الملف في مكان آمن';
 }
 function fillFilters(){
   const cs={}, ps={};
@@ -85,7 +106,7 @@ async function init(){
     document.body.insertAdjacentHTML('beforeend','<div class="demo">نسخة تجريبية بأكواد وهمية</div>');
     const al='ABCDEFGHJKMNPQRTUVWXYZ23456789'; let s=7;
     const r=()=>{s=(s*9301+49297)%233280;return al[Math.floor(s/233280*al.length)];};
-    for(let i=0;i<20;i++){const g=()=>r()+r()+r()+r();ALL.push({code:g()+'-'+g(),price:i<10?80:120,course_id:i<10?1:2,title:i<10?'مراجعة الوحدة الأولى':'المحاضرة الثالثة'});}
+    for(let i=0;i<20;i++){const g=()=>r()+r()+r()+r();ALL.push({code:g()+'-'+g(),price:i<10?80:120,course_id:i<10?1:2,title:i<10?'مراجعة الوحدة الأولى':'المحاضرة الثالثة - صيغ المبالغة',stage:'الصف الثالث الإعدادي',term:'الترم الأول',days:365});}
     fillFilters(); render(); return;
   }
   const sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -93,9 +114,9 @@ async function init(){
   if(!session){out.innerHTML='<div class="msg">سجّل دخول بحساب الأدمن الأول.</div>';info.textContent='';return;}
   const {data:adm}=await sb.from('admins').select('id').eq('id',session.user.id).maybeSingle();
   if(!adm){out.innerHTML='<div class="msg">الصفحة دي للأدمن فقط.</div>';info.textContent='';return;}
-  const {data,error}=await sb.from('center_codes').select('code,price,course_id,courses(title)').eq('is_used',false).order('created_at',{ascending:false}).limit(1000);
+  const {data,error}=await sb.from('center_codes').select('code,price,course_id,courses(title,stage,term,access_duration_days)').eq('is_used',false).order('created_at',{ascending:false}).limit(1000);
   if(error){out.innerHTML='<div class="msg">تعذر تحميل الأكواد.</div>';info.textContent='';return;}
-  ALL=(data||[]).map(c=>({code:c.code,price:c.price,course_id:c.course_id,title:c.courses&&c.courses.title}));
+  ALL=(data||[]).map(c=>({code:c.code,price:c.price,course_id:c.course_id,title:c.courses&&c.courses.title,stage:c.courses&&c.courses.stage,term:c.courses&&c.courses.term,days:c.courses&&c.courses.access_duration_days}));
   const pf=params.get('price'); fillFilters();
   if(pf){document.getElementById('fPrice').value=pf;}
   render();

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>تفعيل كارت الكورس</title>
+<style>body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f6f1e4;color:#0f3d33;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.box{background:#fff;border:1px solid #b8924a;border-radius:18px;padding:28px 22px;max-width:420px;width:100%;text-align:center;box-shadow:0 8px 30px rgba(15,61,51,.12)}
+h1{font-size:20px;margin:0 0 8px}p{line-height:1.8;margin:8px 0}.c{font-size:18px;font-weight:700;background:#f1ece0;border-radius:10px;padding:10px;margin:12px 0}
+a.b,button{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:13px;border-radius:12px;border:0;background:#0f3d33;color:#fff;font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;font-family:inherit}
+a.b.s{background:#b8924a}.err{color:#b3261e}</style></head><body><div class="box" id="box"><p>جاري التحميل...</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SUPABASE_URL='https://qevjftfnxcelrlsunagq.supabase.co';
+const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const box=document.getElementById('box');
+function show(h){box.innerHTML=h}
+function esc(t){return String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+(async()=>{
+ const h=new URLSearchParams(location.hash.slice(1));
+ if(h.get('c')&&h.get('k')){sessionStorage.setItem('pending_redeem',JSON.stringify({code:h.get('c'),course:h.get('k')}));history.replaceState(null,'',location.pathname)}
+ let p=null;try{p=JSON.parse(sessionStorage.getItem('pending_redeem')||'null')}catch(e){}
+ if(!p||!p.code||!p.course){show('<h1>تفعيل كارت الكورس</h1><p>امسح الـQR من الكارت لتفعيل الكورس، أو أدخل الكود من صفحة الاشتراك.</p><a class="b" href="index.html">الرئيسية</a>');return}
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){show('<h1>أهلاً بك 👋</h1><p>سجّل دخولك أو أنشئ حسابًا لتفعيل الكورس بالكارت.</p><a class="b" href="login.html">تسجيل الدخول</a><a class="b s" href="signup.html">إنشاء حساب جديد</a>');return}
+ const {data:co}=await sb.from('courses').select('title').eq('id',p.course).maybeSingle();
+ show('<h1>تفعيل كارت الكورس</h1><p>الكورس:</p><div class="c">'+esc(co&&co.title||'كورس')+'</div><button id="go">فعّل الكورس الآن</button><p id="m"></p>');
+ document.getElementById('go').onclick=async function(){
+  this.disabled=true;const m=document.getElementById('m');m.className='';m.textContent='جاري التفعيل...';
+  try{
+   const r=await fetch(SUPABASE_URL+'/functions/v1/redeem-center-code',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({course_id:Number(p.course),code:p.code})});
+   const j=await r.json().catch(()=>({}));
+   if(r.ok&&!j.error){sessionStorage.removeItem('pending_redeem');m.textContent='تم التفعيل ✅';setTimeout(()=>location.href='student-dashboard.html',1200)}
+   else{m.className='err';m.textContent=j.error||j.message||'تعذر التفعيل';this.disabled=false}
+  }catch(e){m.className='err';m.textContent='خطأ في الاتصال';this.disabled=false}
+ };
+})();
+</script></body></html>

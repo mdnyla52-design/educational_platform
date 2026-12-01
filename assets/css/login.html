@@ -246,7 +246,7 @@
 
         // مستخدم مسجل دخوله بالفعل؟ وجهه للرئيسية بدل عرض فورم الدخول مرة أخرى
         supabaseClient.auth.getSession().then(({ data: { session } }) => {
-            if (session) window.location.replace('index.html');
+            if (session) window.location.replace(sessionStorage.getItem('pending_redeem') ? 'redeem.html' : 'index.html');
         });
 
         function togglePassword(inputId, iconId) {
@@ -338,7 +338,7 @@
 
                 showNotification('أهلاً بك يا بطل! 🎉 جاري توجيهك إلى المنصة...', 'success');
                 setTimeout(() => {
-                    window.location.href = 'index.html';
+                    window.location.href = sessionStorage.getItem('pending_redeem') ? 'redeem.html' : 'index.html';
                 }, 1500);
 
             } catch (error) {
