@@ -893,6 +893,22 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
         </button>
     </div>
 
+    <div class="bg-purple-50/60 p-5 rounded-2xl border border-purple-100 space-y-4">
+        <h3 class="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-user-shield text-purple-600"></i> إضافة أدمن جديد (يقدر يسجل دخول بيها على طول)
+        </h3>
+        <form onsubmit="createNewAdmin(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3" autocomplete="off">
+            <input type="text" id="newAdminName" required placeholder="الاسم" class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500">
+            <input type="tel" id="newAdminPhone" required placeholder="رقم الموبايل (01XXXXXXXXX)" dir="ltr" class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500">
+            <input type="email" id="newAdminEmail" required placeholder="الجيميل" dir="ltr" class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500">
+            <input type="text" id="newAdminPassword" required minlength="8" placeholder="الباسورد (8 حروف على الأقل)" dir="ltr" autocomplete="off" class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500">
+            <button type="submit" id="newAdminBtn" class="sm:col-span-2 bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-bold px-6 py-3 rounded-xl shadow-sm transition-all text-sm flex items-center justify-center gap-2">
+                <i class="fa-solid fa-user-plus text-xs"></i> إنشاء الأدمن
+            </button>
+        </form>
+        <p class="text-[11px] text-gray-500 font-semibold">يسجل دخول من نفس صفحة الدخول برقم الموبايل أو الجيميل مع الباسورد، ويتحول للوحة الإدارة تلقائيًا.</p>
+    </div>
+
     <div class="bg-gray-50/80 p-5 rounded-2xl border border-gray-100 space-y-4">
         <h3 class="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
             <i class="fa-solid fa-user-plus text-purple-600"></i> البحث عن مستخدم وترقيته إلى أدمن
@@ -940,9 +956,9 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
                 <thead class="bg-slate-900 text-white">
                     <tr>
                         <th class="p-4 px-5 font-black">اسم الأدمن</th>
-                        <th class="p-4 font-black">الكود / الهواتف</th>
-                        <th class="p-4 font-black">البريد الإلكتروني</th>
-                        <th class="p-4 font-black font-mono">المعرف الرقمي (ID)</th>
+                        <th class="p-4 font-black">رقم الموبايل</th>
+                        <th class="p-4 font-black">الجيميل</th>
+                        <th class="p-4 font-black">&nbsp;</th>
                         <th class="p-4 font-black text-center">إدارة الصلاحية</th>
                     </tr>
                 </thead>
@@ -3682,9 +3698,13 @@ async function fetchAdminsList() {
                 <td class="p-4 px-5 font-black text-slate-900 flex items-center gap-2">
                     <i class="fa-solid fa-user-shield text-purple-600"></i> ${a.profiles?.full_name || 'مسؤول المنصة'}
                 </td>
-                <td class="p-4 font-mono text-purple-700 font-bold">${a.profiles?.student_code || '---'}</td>
-                <td class="p-4 text-gray-600 font-semibold">${a.profiles?.email || '---'}</td>
-                <td class="p-4 font-mono text-[11px] text-gray-400">${a.id}</td>
+                <td class="p-4 font-mono text-purple-700 font-bold" dir="ltr">${a.profiles?.student_phone || '---'}</td>
+                <td class="p-4 text-gray-600 font-semibold" dir="ltr">${a.profiles?.email || '---'}</td>
+                <td class="p-4 text-center">
+                    <button onclick="setAdminPassword('${a.id}')" class="bg-slate-100 text-slate-700 hover:bg-slate-800 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-slate-200 active:scale-95">
+                        <i class="fa-solid fa-key"></i> تغيير الباسورد
+                    </button>
+                </td>
                 <td class="p-4 text-center">
                     <button onclick="removeAdmin('${a.id}')" class="bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-red-200 active:scale-95">
                         <i class="fa-solid fa-user-minus"></i> إلغاء الصلاحية
@@ -3746,6 +3766,52 @@ async function handleAdminSearch(e) {
     }
 }
 
+async function callManageAdmin(payload) {
+    const { data: { session } } = await _supabase.auth.getSession();
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/manage-admin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${session?.access_token || ''}` },
+        body: JSON.stringify(payload)
+    });
+    const out = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(out.error || 'حصل خطأ في الخادم.');
+    return out;
+}
+
+async function createNewAdmin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('newAdminBtn');
+    btn.disabled = true;
+    try {
+        await callManageAdmin({
+            action: 'create',
+            full_name: document.getElementById('newAdminName').value,
+            phone: document.getElementById('newAdminPhone').value,
+            email: document.getElementById('newAdminEmail').value,
+            password: document.getElementById('newAdminPassword').value
+        });
+        showNotification('تم إنشاء الأدمن. يقدر يسجل دخول دلوقتي. 👑', 'success');
+        e.target.reset();
+        fetchAdminsList();
+        loadDashboardStats();
+    } catch (err) {
+        showNotification(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function setAdminPassword(adminId) {
+    const pw = prompt('اكتب الباسورد الجديد للأدمن (8 حروف على الأقل):');
+    if (pw === null) return;
+    try {
+        await callManageAdmin({ action: 'set_password', admin_id: adminId, password: pw });
+        showNotification('تم تغيير الباسورد.', 'success');
+    } catch (err) {
+        showNotification(err.message, 'error');
+    }
+}
+
 async function promoteToAdmin(userId) {
     try {
         const { error } = await _supabase.from('admins').insert({ id: userId });
@@ -3760,6 +3826,11 @@ async function promoteToAdmin(userId) {
 
 async function removeAdmin(userId) {
     try {
+        const { data: { user: me } } = await _supabase.auth.getUser();
+        if (me && me.id === userId) { showNotification('مينفعش تسحب صلاحية الأدمن من حسابك أنت.', 'error'); return; }
+        const { count: adminTotal } = await _supabase.from('admins').select('*', { count: 'exact', head: true });
+        if ((adminTotal || 0) <= 1) { showNotification('لازم يفضل أدمن واحد على الأقل.', 'error'); return; }
+        if (!confirm('متأكد إنك عايز تسحب صلاحية الأدمن من الحساب ده؟')) return;
         const { error } = await _supabase.from('admins').delete().eq('id', userId);
         if (error) throw error;
         showNotification('تم سحب صلاحية الأدمن من المستخدم', 'info');
