@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>شات الصف | منصة العلم والإيمان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0f172a">
+<link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Cairo,Tahoma,sans-serif;background:#e9eef2;color:#0f172a;display:flex;flex-direction:column}
+header{background:linear-gradient(135deg,#0f172a,#064e3b);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;flex:none}
+header a{color:#fcd34d;text-decoration:none;font-weight:800;font-size:13px}
+header h1{margin:0;font-size:16px;font-weight:900;flex:1}header small{display:block;font-size:11px;opacity:.75;font-weight:600}
+#tools{display:none;background:#fff;padding:8px 12px;gap:8px;align-items:center;border-bottom:1px solid #e2e8f0;flex:none;flex-wrap:wrap}
+#tools select,#tools button{font-family:inherit;font-weight:700;font-size:12px;border:1px solid #cbd5e1;border-radius:10px;padding:6px 10px;background:#fff}
+#list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:82%;padding:8px 12px;border-radius:16px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.07);font-size:14px;font-weight:600;line-height:1.7;word-break:break-word;align-self:flex-start;border-bottom-right-radius:4px}
+.m.me{align-self:flex-end;background:#d1fae5;border-bottom-right-radius:16px;border-bottom-left-radius:4px}
+.m.adm{background:#fef3c7;border:1px solid #fcd34d}
+.m .n{font-size:11px;font-weight:900;color:#047857}.m.adm .n{color:#b45309}.m .t{font-size:10px;color:#94a3b8;margin-top:2px}
+.m .x{float:left;margin-right:6px;border:0;background:none;color:#b91c1c;font-size:12px;cursor:pointer}
+form{display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e2e8f0;flex:none}
+form input{flex:1;border:1.5px solid #cbd5e1;border-radius:14px;padding:11px 14px;font-family:inherit;font-size:15px;font-weight:600}
+form button{background:#059669;color:#fff;border:0;border-radius:14px;padding:0 20px;font-family:inherit;font-weight:900;font-size:14px}
+#msg{text-align:center;font-size:12px;font-weight:700;color:#b91c1c;min-height:18px;background:#fff;flex:none}
+.empty{margin:auto;text-align:center;color:#64748b;font-weight:700}
+#words{display:none;position:fixed;inset:0;background:rgba(15,23,42,.8);z-index:50;align-items:center;justify-content:center;padding:14px}
+#words>div{background:#fff;border-radius:18px;padding:14px;max-width:420px;width:100%;max-height:85vh;overflow:auto}
+.chip{display:inline-flex;gap:6px;background:#fee2e2;color:#991b1b;border-radius:99px;padding:3px 10px;margin:3px;font-size:12px;font-weight:800}
+.chip b{cursor:pointer}
+</style></head>
+<body>
+<header><a href="student-dashboard.html" id="back">رجوع</a><h1 id="title">شات الصف<small id="sub"></small></h1></header>
+<div id="tools"><select id="stage"></select><button id="wbtn" type="button">الكلمات الممنوعة</button><span style="font-size:11px;color:#64748b;font-weight:700">أنت أدمن: شايف كل الصفوف</span></div>
+<div id="list"><div class="empty">جاري التحميل...</div></div>
+<div id="msg"></div>
+<form id="f"><input id="txt" maxlength="600" placeholder="اكتب رسالتك لزملائك..." autocomplete="off"><button>إرسال</button></form>
+<div id="words"><div><div style="display:flex;justify-content:space-between;font-weight:900;margin-bottom:8px"><span>الكلمات الممنوعة</span><span id="wclose" style="cursor:pointer">✕</span></div><div style="display:flex;gap:6px;margin-bottom:8px"><input id="wnew" placeholder="كلمة جديدة" style="flex:1;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-family:inherit"><button id="wadd" style="background:#059669;color:#fff;border:0;border-radius:10px;padding:0 14px;font-weight:800">إضافة</button></div><div id="wlist"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const sb = window.supabase.createClient('https://qevjftfnxcelrlsunagq.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884');
+const STAGES=['الصف الأول الإعدادي','الصف الثاني الإعدادي','الصف الثالث الإعدادي','الصف الأول الثانوي','الصف الثاني الثانوي','الصف الثالث الثانوي'];
+const NORM={prep1:STAGES[0],prep2:STAGES[1],prep3:STAGES[2],sec1:STAGES[3],sec2:STAGES[4],sec3:STAGES[5]};
+const ERR={muted:'تم إيقاف الكتابة لك مؤقتًا من الإدارة.',too_fast:'استنى ثانيتين بين كل رسالة.',blocked_word:'الرسالة فيها ألفاظ غير مناسبة، عدّلها وأرسلها تاني.',too_long:'الرسالة طويلة.',empty:'اكتب رسالة الأول.'};
+let me=null,isAdmin=false,stage='',channel=null,seen={};
+const $=id=>document.getElementById(id);
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+function tm(x){try{return new Date(x).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});}catch(e){return '';}}
+function add(m,scroll){
+  if(seen[m.id])return;seen[m.id]=1;
+  if($('list').querySelector('.empty'))$('list').innerHTML='';
+  const d=document.createElement('div');d.id='m'+m.id;
+  d.className='m'+(m.sender_id===me?' me':'')+(m.sender_role==='admin'?' adm':'');
+  d.innerHTML='<div class="n">'+(m.sender_role==='admin'?'👑 الأستاذ':esc(m.sender_name))+(isAdmin&&m.sender_role!=='admin'?' <button class="x" data-mute="'+m.sender_id+'" title="كتم">🔇</button>':'')+(isAdmin?'<button class="x" data-del="'+m.id+'" title="حذف">🗑</button>':'')+'</div>'+esc(m.message)+'<div class="t">'+tm(m.created_at)+'</div>';
+  $('list').appendChild(d);
+  if(scroll)$('list').scrollTop=$('list').scrollHeight;
+}
+async function load(){
+  $('list').innerHTML='<div class="empty">جاري التحميل...</div>';seen={};
+  let q=sb.from('grade_messages').select('*').order('created_at',{ascending:false}).limit(80);
+  if(isAdmin)q=q.eq('stage',stage);
+  const r=await q;
+  const rows=(r.data||[]).reverse();
+  $('list').innerHTML=rows.length?'':'<div class="empty">ابدأ المحادثة، أنت أول واحد 👋</div>';
+  rows.forEach(m=>add(m,false));$('list').scrollTop=$('list').scrollHeight;
+  if(channel)sb.removeChannel(channel);
+  channel=sb.channel('gm-'+stage).on('postgres_changes',{event:'INSERT',schema:'public',table:'grade_messages',filter:'stage=eq.'+stage},p=>add(p.new,true))
+   .on('postgres_changes',{event:'DELETE',schema:'public',table:'grade_messages'},p=>{const e=document.getElementById('m'+p.old.id);if(e)e.remove();}).subscribe();
+  localStorage.setItem('chat_seen_'+stage,new Date().toISOString());
+}
+(async function(){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user){location.href='login.html';return;}
+  me=user.id;
+  const [pr,ad]=await Promise.all([sb.from('profiles').select('full_name,stage').eq('id',me).maybeSingle(),sb.from('admins').select('id').eq('id',me).maybeSingle()]);
+  isAdmin=!!ad.data;
+  const mine=pr.data&&pr.data.stage?(NORM[String(pr.data.stage).toLowerCase().trim()]||String(pr.data.stage).trim()):'';
+  if(isAdmin){
+    $('tools').style.display='flex';$('back').href='admain-dashboard.html';
+    $('stage').innerHTML=STAGES.map(s=>'<option>'+s+'</option>').join('');
+    stage=localStorage.getItem('chat_admin_stage')||STAGES[2];$('stage').value=stage;
+    $('stage').onchange=()=>{stage=$('stage').value;localStorage.setItem('chat_admin_stage',stage);load();};
+  } else stage=mine;
+  if(!stage){$('list').innerHTML='<div class="empty">لازم تحدد صفك في بياناتك الشخصية عشان تدخل شات صفك.</div>';$('f').style.display='none';return;}
+  $('sub').textContent=isAdmin?'عرض الأدمن':stage;
+  await load();
+})();
+$('f').onsubmit=async e=>{
+  e.preventDefault();const t=$('txt').value.trim();if(!t)return;$('msg').textContent='';
+  const r=await sb.rpc('send_grade_message',{p_text:t,p_stage:isAdmin?stage:null});
+  if(r.error){const k=Object.keys(ERR).find(k=>String(r.error.message).includes(k));$('msg').textContent=ERR[k]||'تعذر الإرسال، حاول تاني.';return;}
+  $('txt').value='';if(r.data)add(r.data,true);
+};
+$('list').addEventListener('click',async e=>{
+  const del=e.target.dataset.del,mu=e.target.dataset.mute;
+  if(del&&confirm('حذف الرسالة؟')){const r=await sb.from('grade_messages').delete().eq('id',del);if(!r.error){const x=document.getElementById('m'+del);if(x)x.remove();}}
+  if(mu){const c=prompt('كتم الطالب: اكتب عدد الساعات (مثلاً 1 أو 24)، أو 0 للكتم الدائم، أو - لفك الكتم');if(c===null)return;
+    if(c.trim()==='-'){await sb.from('chat_mutes').delete().eq('student_id',mu);alert('تم فك الكتم');return;}
+    const h=parseFloat(c);const until=h>0?new Date(Date.now()+h*3600e3).toISOString():null;
+    const r=await sb.from('chat_mutes').upsert({student_id:mu,muted_until:until,reason:'chat'});alert(r.error?'تعذر الكتم':'تم الكتم');}
+});
+async function words(){const r=await sb.from('banned_words').select('word').order('word');$('wlist').innerHTML=(r.data||[]).map(w=>'<span class="chip">'+esc(w.word)+' <b data-w="'+esc(w.word)+'">✕</b></span>').join('');}
+$('wbtn').onclick=()=>{$('words').style.display='flex';words();};$('wclose').onclick=()=>$('words').style.display='none';
+$('wadd').onclick=async()=>{const w=$('wnew').value.trim();if(!w)return;await sb.from('banned_words').upsert({word:w});$('wnew').value='';words();};
+$('wlist').onclick=async e=>{const w=e.target.dataset.w;if(w){await sb.from('banned_words').delete().eq('word',w);words();}};
+</script></body></html>
