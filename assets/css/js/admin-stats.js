@@ -219,7 +219,7 @@
     return '<div class="grid grid-cols-3 gap-3">' + kpi('درجات ضعيفة', fmt(cnt.low_score || 0), '<span class="text-[10px] font-bold text-gray-400">متوسط أقل من 50 (محاولتين+)</span>', '📉') + kpi('منقطعين', fmt(cnt.inactive || 0), '<span class="text-[10px] font-bold text-gray-400">مشتركين مدفوع وغايبين 14 يوم+</span>', '😴') + kpi('مشاهدة ضعيفة', fmt(cnt.low_watch || 0), '<span class="text-[10px] font-bold text-gray-400">مشتركين وتقدمهم أقل من 20%</span>', '🎬') + '</div>' +
       box('طلاب محتاجين متابعة (أول 60)', table(['الطالب', 'الكود', 'الصف', 'السبب', 'متوسط الدرجات', 'آخر نشاط', 'هاتف الطالب', 'هاتف ولي الأمر'], data.followup.map(function (s) {
         var r = REASONS[s.reason] || ['', ''];
-        return ['<span class="pii">' + E(s.full_name) + '</span>', E(s.student_code || ''), E(s.stage || ''), '<span class="px-2 py-0.5 rounded-lg text-[10px] font-black ' + r[1] + '">' + r[0] + '</span>', s.n_res ? s.avg_score + '%' : '-', E(s.last_active_date || 'لم يدخل'), '<span class="pii" dir="ltr">' + E(s.student_phone || '-') + '</span>', '<span class="pii" dir="ltr">' + E(s.parent_phone || '-') + '</span>'];
+        return ['<span class="pii">' + E(s.full_name) + '</span>', '<span class="pii">' + E(s.student_code || '') + '</span>', E(s.stage || ''), '<span class="px-2 py-0.5 rounded-lg text-[10px] font-black ' + r[1] + '">' + r[0] + '</span>', s.n_res ? s.avg_score + '%' : '-', E(s.last_active_date || 'لم يدخل'), '<span class="pii" dir="ltr">' + E(s.student_phone || '-') + '</span>', '<span class="pii" dir="ltr">' + E(s.parent_phone || '-') + '</span>'];
       }), 'ما فيش طلاب محتاجين متابعة حاليًا 👏'), expBtn('followup'));
   }
 
