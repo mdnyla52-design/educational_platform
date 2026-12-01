@@ -3856,7 +3856,9 @@ async function fetchHonorRollArchives() {
             .from('honor_roll_archives')
             .select('*, profiles(full_name)')
             .order('archived_at', { ascending: false })
-            .limit(30);
+            .order('stage', { ascending: true })
+            .order('rank', { ascending: true })
+            .limit(200);
 
         if (error) throw error;
 
@@ -3868,7 +3870,7 @@ async function fetchHonorRollArchives() {
         tbody.innerHTML = archives.map(a => `
             <tr class="hover:bg-slate-900 transition-colors">
                 <td class="p-3.5 px-4 font-black text-amber-400">#${a.rank}</td>
-                <td class="p-3.5 font-bold text-white">${a.profiles?.full_name || 'طالب متفوق'}</td>
+                <td class="p-3.5 font-bold text-white">${escapeHtml(a.student_name || a.profiles?.full_name || 'طالب متفوق')}</td>
                 <td class="p-3.5 font-black text-emerald-400">${a.weekly_points} نقطة</td>
                 <td class="p-3.5 font-bold text-slate-400">أسبوع ${a.week_number} / ${a.year}</td>
                 <td class="p-3.5 text-slate-400">${formatStage(a.stage) || '---'}</td>
@@ -3888,38 +3890,15 @@ async function fetchHonorRollArchives() {
 }
 
 async function archiveCurrentWeekHonorRoll() {
+    if (!confirm('هيتم أرشفة أوائل كل مرحلة (أعلى 10) وتصفير نقاط الأسبوع للجميع. متأكد؟')) return;
     try {
-        const { data: topStudents } = await _supabase
-            .from('profiles')
-            .select('id, weekly_points, stage')
-            .gt('weekly_points', 0)
-            .order('weekly_points', { ascending: false })
-            .limit(10);
-
-        if (!topStudents || topStudents.length === 0) {
+        const { data, error } = await _supabase.rpc('admin_archive_week');
+        if (error) throw error;
+        if (!data || !data.archived) {
             showNotification('لا يوجد طلاب بنقاط أسبوعية للأرشفة حالياً', 'amber');
             return;
         }
-
-        const now = new Date();
-        const currentYear = now.getFullYear();
-        const startOfYear = new Date(currentYear, 0, 1);
-        const weekNum = Math.ceil((((now - startOfYear) / 86400000) + startOfYear.getDay() + 1) / 7);
-
-        const archivesToInsert = topStudents.map((s, idx) => ({
-            student_id: s.id,
-            weekly_points: s.weekly_points,
-            rank: idx + 1,
-            week_number: weekNum,
-            year: currentYear,
-            stage: s.stage,
-            archived_at: now.toISOString()
-        }));
-
-        await _supabase.from('honor_roll_archives').insert(archivesToInsert);
-        await _supabase.from('profiles').update({ weekly_points: 0 }).neq('weekly_points', 0);
-
-        showNotification('تم أرشفة أوائل الأسبوع وتصفير النقاط لبدء أسبوع جديد بنجاح! 🏆', 'success');
+        showNotification('تم أرشفة أوائل الأسبوع (' + data.archived + ' طالب) وتصفير النقاط لبدء أسبوع جديد 🏆', 'success');
         fetchHonorRollArchives();
     } catch (e) {
         showNotification('فشل الأرشفة: ' + e.message, 'error');
