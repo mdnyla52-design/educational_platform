@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كروت الشحن | منصة العلم والإيمان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{margin:0;background:#e8ece9;font-family:Cairo,'Noto Sans Arabic',Tahoma,sans-serif;color:#10372d}
+.bar{position:sticky;top:0;z-index:5;background:#0f3d33;color:#fff;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar select,.bar button{font:700 13px Cairo,sans-serif;padding:8px 12px;border-radius:10px;border:0}
+.bar button{background:#c9a24a;color:#10372d;cursor:pointer}
+.bar .info{font-size:12px;opacity:.9;flex:1}
+.msg{padding:40px;text-align:center;font-weight:800}
+.sheet{width:210mm;height:297mm;margin:12px auto;background:#fff;padding:13.5mm 10mm;display:grid;grid-template-columns:repeat(2,95mm);grid-template-rows:repeat(5,54mm);page-break-after:always;break-after:page;box-shadow:0 4px 20px rgba(0,0,0,.18)}
+.cell{width:95mm;height:54mm;position:relative;border:.2mm dashed #9aa5a0;padding:2.2mm}
+.cell:before,.cell:after{content:"";position:absolute;background:#9aa5a0}
+.card{width:100%;height:100%;border-radius:3mm;background:linear-gradient(135deg,#fffdf6 0%,#f6efdc 100%);border:.5mm solid #b8924a;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:2mm 3mm 2mm}
+.card:before{content:"";position:absolute;inset:1mm;border:.2mm solid rgba(184,146,74,.55);border-radius:2.2mm;pointer-events:none}
+.head{display:flex;align-items:center;gap:2.4mm}
+.logo{width:15mm;height:15mm;object-fit:contain;flex:none;mix-blend-mode:multiply}
+.title{flex:1;line-height:1.15}
+.title b{display:block;font-size:11.5pt;font-weight:900;color:#0f3d33}
+.title span{font-size:7.2pt;font-weight:700;color:#8a6a2c;letter-spacing:.2pt}
+.val{flex:none;text-align:center;background:#0f3d33;color:#f3dd9b;border-radius:2mm;padding:1.2mm 3mm;line-height:1.1}
+.val small{display:block;font-size:6pt;font-weight:600;opacity:.9}
+.val b{font-size:12pt;font-weight:900}
+.course{margin-top:1.2mm;font-size:8.4pt;font-weight:800;color:#2d4a41;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.course i{font-style:normal;color:#8a6a2c;font-weight:700}
+.scratch{margin-top:auto;border-radius:2mm;border:.3mm dashed #7b8782;background:repeating-linear-gradient(45deg,#d9dede,#d9dede 1.4mm,#cfd5d5 1.4mm,#cfd5d5 2.8mm);padding:1.4mm 2mm;text-align:center}
+.scratch small{display:block;font-size:5.8pt;font-weight:700;color:#4d5a55}
+.code{direction:ltr;font-family:'DejaVu Sans Mono','Courier New',monospace;font-weight:800;font-size:17pt;letter-spacing:1.6pt;color:#10372d;line-height:1.15;background:rgba(255,255,255,.88);border-radius:1.4mm;margin-top:.6mm;padding:.4mm 0}
+.how{margin-top:1.3mm;font-size:6.2pt;font-weight:700;color:#4d5a55;text-align:center}
+.demo{position:fixed;left:8px;bottom:8px;background:#b91c1c;color:#fff;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:800}
+@media print{html,body{background:#fff}.bar,.demo{display:none!important}.sheet{margin:0;box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <b>🖨️ كروت الشحن</b>
+  <select id="fCourse"><option value="">كل الكورسات</option></select>
+  <select id="fPrice"><option value="">كل الأسعار</option></select>
+  <button id="printBtn">طباعة / حفظ PDF</button>
+  <span class="info" id="info">جاري تحميل الأكواد...</span>
+</div>
+<div id="out"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL='https://qevjftfnxcelrlsunagq.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884';
+const params=new URLSearchParams(location.search), DEMO=params.get('demo')==='1';
+const out=document.getElementById('out'), info=document.getElementById('info');
+let ALL=[];
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function card(c){
+  return '<div class="cell"><div class="card">'+
+   '<div class="head"><img class="logo" src="assets/icons/logo-card.png" alt="">'+
+   '<div class="title"><b>كارت تفعيل كورس</b><span>سلسلة العلم والإيمان</span></div>'+
+   '<div class="val"><small>القيمة</small><b>'+esc(c.price)+' ج.م</b></div></div>'+
+   '<div class="course"><i>الكورس: </i>'+esc(c.title||'يحدده الأستاذ عند الاشتراك')+'</div>'+
+   '<div class="scratch"><small>كود الشحن</small><div class="code">'+esc(c.code)+'</div></div>'+
+   '<div class="how">ادخل المنصة ← اشتراك ← كود السنتر ← اكتب الكود</div>'+
+  '</div></div>';
+}
+function render(){
+  const cr=document.getElementById('fCourse').value, pr=document.getElementById('fPrice').value;
+  const list=ALL.filter(c=>(!cr||String(c.course_id)===cr)&&(!pr||String(c.price)===pr));
+  let html='';
+  for(let i=0;i<list.length;i+=10){
+    html+='<div class="sheet">'+list.slice(i,i+10).map(card).join('')+'</div>';
+  }
+  out.innerHTML=html||'<div class="msg">لا توجد أكواد غير مستخدمة بالفلتر ده.</div>';
+  info.textContent=list.length+' كارت | '+Math.ceil(list.length/10)+' صفحة A4 (10 كروت في الصفحة) | الأكواد غير المستخدمة فقط';
+}
+function fillFilters(){
+  const cs={}, ps={};
+  ALL.forEach(c=>{cs[c.course_id||'']=c.title||'بدون كورس محدد'; ps[c.price]=1;});
+  document.getElementById('fCourse').innerHTML='<option value="">كل الكورسات</option>'+Object.keys(cs).filter(k=>k!=='').map(k=>'<option value="'+esc(k)+'">'+esc(cs[k])+'</option>').join('');
+  document.getElementById('fPrice').innerHTML='<option value="">كل الأسعار</option>'+Object.keys(ps).sort((a,b)=>a-b).map(p=>'<option value="'+esc(p)+'">'+esc(p)+' ج.م</option>').join('');
+}
+async function init(){
+  document.getElementById('printBtn').onclick=()=>window.print();
+  ['fCourse','fPrice'].forEach(i=>document.getElementById(i).onchange=render);
+  if(DEMO){
+    document.body.insertAdjacentHTML('beforeend','<div class="demo">نسخة تجريبية بأكواد وهمية</div>');
+    const al='ABCDEFGHJKMNPQRTUVWXYZ23456789'; let s=7;
+    const r=()=>{s=(s*9301+49297)%233280;return al[Math.floor(s/233280*al.length)];};
+    for(let i=0;i<20;i++){const g=()=>r()+r()+r()+r();ALL.push({code:g()+'-'+g(),price:i<10?80:120,course_id:i<10?1:2,title:i<10?'مراجعة الوحدة الأولى':'المحاضرة الثالثة'});}
+    fillFilters(); render(); return;
+  }
+  const sb=window.supabase.createClient(SB_URL,SB_KEY);
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){out.innerHTML='<div class="msg">سجّل دخول بحساب الأدمن الأول.</div>';info.textContent='';return;}
+  const {data:adm}=await sb.from('admins').select('id').eq('id',session.user.id).maybeSingle();
+  if(!adm){out.innerHTML='<div class="msg">الصفحة دي للأدمن فقط.</div>';info.textContent='';return;}
+  const {data,error}=await sb.from('center_codes').select('code,price,course_id,courses(title)').eq('is_used',false).order('created_at',{ascending:false}).limit(1000);
+  if(error){out.innerHTML='<div class="msg">تعذر تحميل الأكواد.</div>';info.textContent='';return;}
+  ALL=(data||[]).map(c=>({code:c.code,price:c.price,course_id:c.course_id,title:c.courses&&c.courses.title}));
+  const pf=params.get('price'); fillFilters();
+  if(pf){document.getElementById('fPrice').value=pf;}
+  render();
+}
+init();
+</script>
+</body>
+</html>
