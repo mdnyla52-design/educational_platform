@@ -38,7 +38,7 @@
         var cs = b.course_ids.map(function (id) { return courses[id]; }).filter(Boolean);
         var sum = cs.reduce(function (a, c) { return a + (Number(c.price) || 0); }, 0);
         var ownedSum = cs.reduce(function (a, c) { return a + (mine[c.id] ? (Number(c.price) || 0) : 0); }, 0);
-        var credit = sum > 0 ? Math.min(Math.round(ownedSum * Number(b.price) / sum), Number(b.price)) : 0;
+        var credit = isAdm ? 0 : sum > 0 ? Math.min(Math.round(ownedSum * Number(b.price) / sum), Number(b.price)) : 0;
         var myPrice = Number(b.price) - credit;
         var save = sum - myPrice;
         var btn = pend[b.id]
