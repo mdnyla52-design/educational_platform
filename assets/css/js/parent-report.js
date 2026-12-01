@@ -77,7 +77,52 @@
     while (encodeURIComponent(txt).length > MAX_ENCODED && lvl < 3) { lvl++; txt = build(r, note, lvl); }
     return { text: txt, level: lvl, encoded: encodeURIComponent(txt).length };
   }
+
+  // رسالة عن كورس واحد فقط
+  function buildCourse(r, note, level) {
+    var L = [], exams = r.exams || [], lects = r.lectures || [];
+    var scores = exams.map(function (e) { return Number(e.score) || 0; });
+    L.push('السلام عليكم ورحمة الله وبركاته');
+    L.push('ولي أمر الطالب/ة: *' + r.name + '*');
+    L.push('تقرير ' + PLATFORM + ' بتاريخ ' + dateAr(new Date()));
+    L.push('――――――――');
+    L.push('📚 الكورس: *' + r.course_title + '*');
+    L.push('👤 الكود: ' + (r.code || '---') + ' | ' + (r.stage || '---'));
+    L.push('📅 مشترك في الكورس من: ' + dateAr(r.since) + ' | الاشتراك: ' + (r.sub_status === 'disabled' ? 'معطّل' : 'مفعّل'));
+    var rankTxt = r.rank ? ('المركز *' + r.rank + '* من ' + r.rank_of + ' في مرحلته هذا الأسبوع') : 'لم يدخل ترتيب هذا الأسبوع بعد';
+    L.push('🏆 ' + rankTxt + ' | ⭐ ' + r.total_points + ' نقطة');
+    L.push('');
+    var done = r.lectures_done, total = r.lectures_total;
+    L.push('🎬 المشاهدة: أكمل ' + done + ' من ' + total + ' محاضرة' + (total ? ' (' + Math.round(done * 100 / total) + '%)' : '') + ' | ' + r.minutes + ' دقيقة فعلية');
+    if (lects.length && lects.length <= 12 && level < 2) {
+      lects.forEach(function (l) { L.push('• ' + cut(l.title, level >= 1 ? 20 : 40) + ': ' + Math.round(l.percent) + '%'); });
+    } else if (lects.length) {
+      var started = lects.filter(function (l) { return l.percent > 0; }).length;
+      L.push('• بدأ ' + started + ' محاضرة من ' + lects.length + ' | متوسط نسبة المشاهدة ' + r.avg_percent + '%');
+    }
+    L.push('(تسجيل المشاهدة الفعلية بدأ من ' + WATCH_START + ')');
+    L.push('');
+    if (!exams.length) {
+      L.push('📝 امتحانات الكورس: ' + (r.course_exams_total ? 'لم يؤدِّ أي امتحان منها بعد' : 'لا توجد امتحانات في هذا الكورس'));
+    } else {
+      L.push('📝 امتحانات الكورس (' + exams.length + ') - المتوسط ' + avg(scores) + '%:');
+      var shown = exams, rest = [];
+      if (level >= 3 && exams.length > 5) { shown = exams.slice(-5); rest = exams.slice(0, -5); }
+      shown.forEach(function (e) { L.push('• ' + cut(e.title, level >= 1 ? 22 : 40) + ': ' + e.score); });
+      if (rest.length) L.push('• و' + rest.length + ' امتحان سابق (متوسطها ' + avg(rest.map(function (e) { return Number(e.score) || 0; })) + '%) - ملخّصة لضيق المساحة');
+    }
+    if (note && note.trim()) { L.push(''); L.push('📌 ملاحظات: ' + note.trim()); }
+    L.push('');
+    L.push('مع تحيات ' + TEACHER);
+    L.push(PLATFORM);
+    return L.join('\n');
+  }
+  function buildCourseFit(r, note) {
+    var lvl = 0, txt = buildCourse(r, note, 0);
+    while (encodeURIComponent(txt).length > MAX_ENCODED && lvl < 3) { lvl++; txt = buildCourse(r, note, lvl); }
+    return { text: txt, level: lvl, encoded: encodeURIComponent(txt).length };
+  }
   function link(phone, text) { return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text); }
 
-  window.ParentReport = { normalizePhone: normalizePhone, build: build, buildFit: buildFit, link: link, MAX_ENCODED: MAX_ENCODED };
+  window.ParentReport = { normalizePhone: normalizePhone, build: build, buildFit: buildFit, link: link, buildCourse: buildCourse, buildCourseFit: buildCourseFit, MAX_ENCODED: MAX_ENCODED };
 })();
