@@ -31,15 +31,12 @@
       if(!confirm('تأكيد إرسال الإشعار؟')) return;
       $('ap-msg').textContent='جاري الإرسال...';
       try{
-        if(v==='all'){
-          var ins=await c.from('notifications').insert({student_id:null,message:(t?t+': ':'')+b});
-          if(ins.error) throw ins.error;
-          $('ap-msg').textContent='تم الإرسال لكل الطلاب (الإشعار على الموبايل لمن فعّله)'; return;
-        }
-        var ses=(await c.auth.getSession()).data.session;
-        var r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+ses.access_token},body:JSON.stringify(body)});
-        var j=await r.json(); if(!r.ok) throw new Error('fail');
-        $('ap-msg').textContent='تم: وصل لـ '+j.sent+' جهاز مفعّل الإشعارات (من '+j.total+')';
+        var row={student_id:null,message:(t?t+': ':'')+b};
+        if(v==='stage') row.target_stage=$('ap-s').value;
+        if(v==='course') row.target_course_id=Number($('ap-s').value);
+        var ins=await c.from('notifications').insert(row);
+        if(ins.error) throw ins.error;
+        $('ap-msg').textContent='تم الإرسال (داخل المنصة + إشعار الموبايل لمن فعّله)'; return;
       }catch(e){ $('ap-msg').textContent='تعذر الإرسال'; }
     };
   }

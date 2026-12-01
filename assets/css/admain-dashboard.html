@@ -810,7 +810,7 @@ class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibol
 <div class="bg-gray-50 p-4 sm:p-5 rounded-2xl border border-gray-200/70 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
 <div class="space-y-3">
 <label class="text-xs font-black text-gray-800 block">🎯 الجمهور المستهدف</label>
-<div class="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-2">
+<div class="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 mt-2">
 <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold bg-white p-2.5 rounded-xl border border-gray-200 hover:border-emerald-500 transition-colors w-full sm:w-auto">
 <input type="radio" name="target_audience" value="all" checked onchange="toggleNotificationTarget()" class="w-4 h-4 text-emerald-600 focus:ring-emerald-500">
 عام لجميع الطلاب
@@ -819,6 +819,15 @@ class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibol
 <input type="radio" name="target_audience" value="specific" onchange="toggleNotificationTarget()" class="w-4 h-4 text-emerald-600 focus:ring-emerald-500">
 طالب معين (تنبيه خاص)
 </label>
+<label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold bg-white p-2.5 rounded-xl border border-gray-200 hover:border-emerald-500 transition-colors w-full sm:w-auto">
+<input type="radio" name="target_audience" value="stage" onchange="toggleNotificationTarget()" class="w-4 h-4 text-emerald-600 focus:ring-emerald-500">
+صف دراسي معين
+</label>
+<label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold bg-white p-2.5 rounded-xl border border-gray-200 hover:border-emerald-500 transition-colors w-full sm:w-auto">
+<input type="radio" name="target_audience" value="course" onchange="toggleNotificationTarget()" class="w-4 h-4 text-emerald-600 focus:ring-emerald-500">
+طلاب كورس معين
+</label>
+
 </div>
 </div>
 
@@ -837,6 +846,14 @@ class="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-xs font-
 </div>
 
 <input type="hidden" id="targetStudentUuid" value="">
+</div>
+<div id="stage-target-box" class="space-y-2 hidden animate-fade-in">
+<label class="text-xs font-bold text-gray-700 block">اختار الصف</label>
+<select id="notifStageSelect" class="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-xs font-bold focus:border-emerald-500 focus:outline-none"></select>
+</div>
+<div id="course-target-box" class="space-y-2 hidden animate-fade-in">
+<label class="text-xs font-bold text-gray-700 block">اختار الكورس</label>
+<select id="notifCourseSelect" class="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-xs font-bold focus:border-emerald-500 focus:outline-none"></select>
 </div>
 </div>
 
@@ -3616,13 +3633,22 @@ async function exportCouponsToTXT() {
     }
 }
 
-function toggleNotificationTarget() {
+const NOTIF_STAGES = ['الصف الأول الإعدادي','الصف الثاني الإعدادي','الصف الثالث الإعدادي','الصف الأول الثانوي','الصف الثاني الثانوي','الصف الثالث الثانوي'];
+async function toggleNotificationTarget() {
     const target = document.querySelector('input[name="target_audience"]:checked').value;
-    const box = document.getElementById('specific-student-box');
-    if (target === 'specific') {
-        box.classList.remove('hidden');
-    } else {
-        box.classList.add('hidden');
+    document.getElementById('specific-student-box').classList.toggle('hidden', target !== 'specific');
+    document.getElementById('stage-target-box').classList.toggle('hidden', target !== 'stage');
+    document.getElementById('course-target-box').classList.toggle('hidden', target !== 'course');
+    if (target === 'stage') {
+        const el = document.getElementById('notifStageSelect');
+        if (!el.options.length) el.innerHTML = NOTIF_STAGES.map(x => `<option value="${x}">${x}</option>`).join('');
+    }
+    if (target === 'course') {
+        const el = document.getElementById('notifCourseSelect');
+        if (!el.options.length) {
+            const { data } = await _supabase.from('courses').select('id,title').order('id', { ascending: false });
+            el.innerHTML = (data || []).map(c => `<option value="${c.id}">${escapeHtml(c.title)}</option>`).join('');
+        }
     }
 }
 
@@ -3681,41 +3707,36 @@ async function handleSendNotification(e) {
     const msg = document.getElementById('notificationMessage').value.trim();
     const target = document.querySelector('input[name="target_audience"]:checked').value;
     const studentId = document.getElementById('targetStudentUuid').value;
-
     if (!msg) return;
-
+    const btnEl = document.getElementById('notifBtn');
+    if (btnEl.disabled) return;
+    // صف واحد لكل تنبيه: التنبيه الداخلي + إشعار الموبايل بيتبعتوا مرة واحدة (من غير تكرار)
+    const row = { student_id: null, message: msg, is_read: false, created_at: new Date().toISOString() };
+    let label = 'كل الطلاب';
+    if (target === 'specific') {
+        if (!studentId) { showNotification('يرجى اختيار طالب محدد من القائمة', 'error'); return; }
+        row.student_id = studentId; label = 'الطالب المحدد';
+    } else if (target === 'stage') {
+        row.target_stage = document.getElementById('notifStageSelect').value; label = row.target_stage;
+        if (!row.target_stage) { showNotification('اختار الصف', 'error'); return; }
+    } else if (target === 'course') {
+        const cid = document.getElementById('notifCourseSelect').value;
+        if (!cid) { showNotification('اختار الكورس', 'error'); return; }
+        row.target_course_id = Number(cid); label = 'طلاب الكورس';
+    }
+    if (!confirm('تأكيد إرسال التنبيه إلى: ' + label + '؟ (هيظهر جوه المنصة وكإشعار على الموبايل لمن فعّله)')) return;
+    btnEl.disabled = true;
     try {
-        if (target === 'specific') {
-            if (!studentId) {
-                showNotification('يرجى اختيار طالب محدد من القائمة', 'error');
-                return;
-            }
-            await _supabase.from('notifications').insert({
-                student_id: studentId,
-                message: msg,
-                is_read: false,
-                created_at: new Date().toISOString()
-            });
-        } else {
-            const { data: students } = await _supabase.from('profiles').select('id');
-            if (students && students.length > 0) {
-                const notifs = students.map(s => ({
-                    student_id: s.id,
-                    message: msg,
-                    is_read: false,
-                    created_at: new Date().toISOString()
-                }));
-                await _supabase.from('notifications').insert(notifs);
-            }
-        }
-
-        showNotification('تم إرسال التنبيه بنجاح! 🔔', 'success');
+        const { error } = await _supabase.from('notifications').insert(row);
+        if (error) throw error;
+        showNotification('تم إرسال التنبيه بنجاح! 🔔 (داخل المنصة + إشعار الموبايل لمن فعّله)', 'success');
         document.getElementById('notificationForm').reset();
         clearSelectedNotifStudent();
+        toggleNotificationTarget();
         fetchNotificationsList();
     } catch (err) {
         showNotification('فشل الإرسال: ' + err.message, 'error');
-    }
+    } finally { btnEl.disabled = false; }
 }
 
 async function fetchNotificationsList() {
@@ -3726,6 +3747,9 @@ async function fetchNotificationsList() {
             .select('*, profiles(full_name)')
             .order('created_at', { ascending: false })
             .limit(20);
+        const cIds = [...new Set((notifs || []).map(n => n.target_course_id).filter(Boolean))];
+        const cMap = {};
+        if (cIds.length) { const { data: cs } = await _supabase.from('courses').select('id,title').in('id', cIds); (cs || []).forEach(c => cMap[c.id] = c.title); }
 
         if (!notifs || notifs.length === 0) {
             tbody.innerHTML = `<tr><td colspan="4" class="text-center p-4 text-gray-400 font-bold">لا توجد تنبيهات سابقة.</td></tr>`;
@@ -3734,8 +3758,8 @@ async function fetchNotificationsList() {
 
         tbody.innerHTML = notifs.map(n => `
             <tr class="hover:bg-gray-50 transition-colors">
-                <td class="p-4 px-5 font-bold text-slate-900">${n.message}</td>
-                <td class="p-4"><span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg text-[10px] font-bold">${n.profiles?.full_name || 'عام لجميع الطلاب'}</span></td>
+                <td class="p-4 px-5 font-bold text-slate-900">${escapeHtml(n.message)}</td>
+                <td class="p-4"><span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg text-[10px] font-bold">${escapeHtml(n.profiles?.full_name || (n.target_stage ? 'صف: ' + n.target_stage : (n.target_course_id ? 'كورس: ' + (cMap[n.target_course_id] || n.target_course_id) : 'عام لجميع الطلاب')))}</span></td>
                 <td class="p-4 text-[11px] text-gray-400 font-semibold">${new Date(n.created_at).toLocaleDateString('ar-EG')}</td>
                 <td class="p-4 text-center">
                     <button onclick="deleteNotification('${n.id}')" class="text-red-500 hover:text-red-700 text-xs">
