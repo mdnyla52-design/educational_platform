@@ -38,6 +38,15 @@ async function check(){
   const no = document.getElementById('no').value.trim();
   if(!no){res.innerHTML='';return;}
   res.textContent='جاري التحقق...';
+  if(/^CRS-/i.test(no)){
+    const r=await sb.rpc('verify_course_certificate',{p_no:no});
+    if(r.error){res.innerHTML='<span class="bad">تعذر التحقق حاليًا، حاول مرة تانية.</span>';return;}
+    const k=r.data;
+    if(!k){res.innerHTML='<span class="bad">❌ رقم الشهادة غير موجود.</span>';return;}
+    if(k.revoked){res.innerHTML='<span class="bad">⚠️ الشهادة دي ملغاة.</span>';return;}
+    res.innerHTML='<span class="ok">✅ شهادة إتمام كورس صحيحة</span><br>الاسم: <b>'+esc(k.student_name)+'</b><br>الكورس: <b>'+esc(k.course_title)+'</b><br>متوسط الدرجات: '+k.avg_score+'%';
+    return;
+  }
   const {data,error} = await sb.rpc('verify_certificate',{p_no:no});
   if(error){res.innerHTML='<span class="bad">تعذر التحقق حاليًا، حاول مرة تانية.</span>';return;}
   const c = data && data[0];
