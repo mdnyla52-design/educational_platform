@@ -2413,7 +2413,7 @@ function renderCourseStudentsList(rows) {
                 <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'}">
                     ${isActive ? 'مفعل' : 'معطل'}
                 </span>
-                <span title="رسالة واتساب لولي الأمر بتقرير هذا الكورس">${parentWaButton(p.id, p.parent_phone, 'modal')}</span>
+                ${parentWaButton(p.id, p.parent_phone, 'icon')}
                 <button onclick="openCourseStudentReportModal('${p.id}')" title="عرض تقرير الطالب الخاص بهذا الكورس (المحاضرات والدرجات)"
                         class="bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-600 w-8 h-8 rounded-xl text-[11px] font-black transition-all border border-blue-200 active:scale-95 shrink-0">
                     <i class="fa-solid fa-file-lines"></i>
@@ -4045,6 +4045,10 @@ async function fetchHonorRollArchives() {
 // ===== تقرير ولي الأمر عبر واتساب =====
 function parentWaButton(studentId, parentPhone, mode) {
     const ok = !!ParentReport.normalizePhone(parentPhone);
+    if (mode === 'icon') {
+        if (!ok) return `<button disabled title="${parentPhone ? 'رقم ولي الأمر غير صالح' : 'لا يوجد رقم لولي الأمر'}" class="bg-gray-100 text-gray-400 w-8 h-8 rounded-xl text-[11px] cursor-not-allowed border border-gray-200 shrink-0"><i class="fa-brands fa-whatsapp"></i></button>`;
+        return `<button onclick="openParentReport('${studentId}', currentReportCourseId)" title="إرسال تقرير هذا الكورس لولي الأمر (واتساب)" class="bg-green-50 hover:bg-green-600 hover:text-white text-green-600 w-8 h-8 rounded-xl text-[11px] font-black transition-all border border-green-200 active:scale-95 shrink-0"><i class="fa-brands fa-whatsapp"></i></button>`;
+    }
     if (!ok) return `<button disabled title="${parentPhone ? 'رقم ولي الأمر غير صالح' : 'لا يوجد رقم لولي الأمر'}" class="bg-gray-100 text-gray-400 ${mode === 'modal' ? 'w-full py-2.5' : 'px-3 py-1.5'} rounded-xl text-[11px] font-black cursor-not-allowed"><i class="fa-brands fa-whatsapp"></i>${parentPhone ? ' رقم ولي الأمر غير صالح' : ' لا يوجد رقم لولي الأمر'}</button>`;
     return `<button onclick="${mode === 'modal' ? `openParentReport('${studentId}', ${currentReportCourseId})` : `openParentReport('${studentId}')`}" title="${mode === 'modal' ? 'تقرير هذا الكورس فقط' : ''}" class="bg-green-600 hover:bg-green-700 text-white ${mode === 'modal' ? 'w-full py-2.5' : 'px-3 py-1.5'} rounded-xl text-[11px] font-black active:scale-95"><i class="fa-brands fa-whatsapp"></i> ${mode === 'modal' ? 'إرسال تقرير هذا الكورس لولي الأمر (واتساب)' : 'واتساب ولي الأمر'}</button>`;
 }
