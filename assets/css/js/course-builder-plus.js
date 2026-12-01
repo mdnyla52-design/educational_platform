@@ -151,7 +151,7 @@
   async function readImage(file, onStatus) {
     var c = await imageToCanvas(file);
     var t = await ocrCanvas(c, onStatus);
-    return { text: cleanText(t), note: 'صورة: قراءة تقريبية (OCR). راجع كل سؤال، خصوصًا التشكيل والحروف المتشابهة.', approx: true };
+    return { text: cleanText(t).replace(/^(\s*)آ(\s*[\)\.\-:])/gm, '$1أ$2'), note: 'صورة: قراءة تقريبية (OCR). راجع كل سؤال، خصوصًا التشكيل والحروف المتشابهة.', approx: true };
   }
   async function readPdf(file, onStatus) {
     await loadScript('pdfjs');
