@@ -363,7 +363,7 @@
   var step = 1;
   function secs() {
     var f = document.getElementById('courseForm');
-    return { info: f.children[0], builder: f.children[1], submit: document.getElementById('submitBtn'), review: document.getElementById('review-box'), nav: document.getElementById('step-nav'), bar: document.getElementById('step-bar') };
+    return { info: document.getElementById('step-info'), builder: document.getElementById('step-builder'), submit: document.getElementById('submitBtn'), review: document.getElementById('review-box'), nav: document.getElementById('step-nav'), bar: document.getElementById('step-bar') };
   }
   function goStep(n) {
     step = n; var s = secs();
@@ -424,6 +424,7 @@
   function setupWizard() {
     var form = document.getElementById('courseForm');
     if (!form || document.getElementById('step-bar')) return;
+    form.children[0].id = 'step-info'; form.children[1].id = 'step-builder';
     var bar = document.createElement('div'); bar.id = 'step-bar'; bar.className = 'flex gap-2';
     bar.innerHTML = '<div data-st="1">١ بيانات الكورس</div><div data-st="2">٢ الأجزاء والامتحانات</div><div data-st="3">٣ مراجعة ونشر</div>';
     var label = document.createElement('div'); label.id = 'draft-label'; label.className = 'text-[10px] font-bold text-gray-400 text-left';
