@@ -117,6 +117,7 @@
     }
     return hi + body + '\n' + WA_SIGN.trim();
   }
+  window.StatsWA = { msg: waMsg, num: waNum };
   function waBtn(s, who) {
     var raw = who === 'parent' ? s.parent_phone : s.student_phone, num = waNum(raw), lbl = who === 'parent' ? 'ولي الأمر' : 'الطالب';
     var base = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black ';
