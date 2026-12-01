@@ -616,6 +616,7 @@
                 .select('*')
                 .eq('student_id', user.id);
             studentProgressList = progress || [];
+            await loadWatchMap();
 
             document.getElementById('nav-course-context').textContent = course.title;
             document.getElementById('lectures-count-badge').textContent = `${globalLectures.length} جزء`;
@@ -735,6 +736,7 @@
                         <span><i class="fa-regular fa-circle-play ml-0.5"></i> ${lecture.video_url ? 'فيديو الشرح' : 'ملف فقط'}</span>
                         ${lecture.pdf_url ? '<span>•</span><span class="text-emerald-600"><i class="fa-solid fa-paperclip"></i> ملزمة</span>' : ''}
                     </div>
+                    ${(() => { const w = watchMap[lectureKeyOf(lecture)]; const pc = w ? w.percent : 0; return unlocked && lecture.video_url ? `<div class="flex items-center gap-2 pt-0.5"><div class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden"><div class="h-full ${pc >= 90 ? 'bg-emerald-500' : 'bg-amber-400'} rounded-full" style="width:${pc}%"></div></div><span class="text-[10px] font-black ${pc >= 90 ? 'text-emerald-600' : 'text-gray-400'}">${pc}%</span></div>` : ''; })()}
                 </div>
             `;
             return row;
@@ -978,6 +980,8 @@
         function startVideoEngine() {
             const lecture = globalLectures[currentLectureIndex];
             if (!lecture) return;
+            flushWatch();
+            resetWatchCtx();
 
             const videoUrl = lecture.video_url || globalCourseData.video_url;
             if (!videoUrl) {
@@ -1128,38 +1132,91 @@
             }
         }
 
-        async function updateProgressInSupabase(percent) {
+        // ===== متابعة المشاهدة الحقيقية (ثواني فعلية، السحب للآخر مش بيتحسب) =====
+        let watchMap = {};          // lectureKey -> {percent, secs}
+        let watchCtx = null;        // سياق المحاضرة الحالية
+        let watchTimer = null, watchFlushTimer = null;
+        const NIL_KEY = 'main';
+        function lectureKeyOf(l) { return (!l || l.id === 'main-course-video') ? NIL_KEY : l.id; }
+        function updateWatchBadge() {
+            const badge = document.getElementById('lectures-count-badge');
+            if (!badge) return;
+            const secs = Object.values(watchMap).reduce((a, w) => a + (w.secs || 0), 0);
+            badge.textContent = `${globalLectures.length} جزء` + (secs >= 60 ? ` • ${Math.floor(secs / 60)} دقيقة مشاهدة` : '');
+        }
+        async function loadWatchMap() {
             if (!studentUser || !globalCourseData) return;
-            const currentLecture = globalLectures[currentLectureIndex];
-
-            await supabaseClient
-                .from('video_progress')
-                .upsert({
-                    student_id: studentUser.id,
-                    course_id: globalCourseData.id,
-                    progress_percent: percent
-                }, { onConflict: 'student_id, course_id' });
-
-            if (percent >= 90 && currentLecture && currentLecture.id !== 'main-course-video') {
-                const { data } = await supabaseClient
-                    .from('student_progress')
-                    .upsert({
-                        student_id: studentUser.id,
-                        lecture_id: currentLecture.id,
-                        is_watched: true
-                    }, { onConflict: 'student_id, lecture_id' })
-                    .select();
-
-                if (data) {
-                    const existingIndex = studentProgressList.findIndex(p => p.lecture_id === currentLecture.id);
-                    if (existingIndex >= 0) {
-                        studentProgressList[existingIndex].is_watched = true;
-                    } else {
-                        studentProgressList.push({ student_id: studentUser.id, lecture_id: currentLecture.id, is_watched: true });
-                    }
+            const { data } = await supabaseClient.from('lecture_watch').select('lecture_id, percent, watched_seconds')
+                .eq('student_id', studentUser.id).eq('course_id', globalCourseData.id);
+            watchMap = {};
+            (data || []).forEach(r => { watchMap[r.lecture_id || NIL_KEY] = { percent: r.percent, secs: r.watched_seconds }; });
+            updateWatchBadge();
+        }
+        function activePlayerInfo() {
+            const lec = globalLectures[currentLectureIndex];
+            const url = (lec && (lec.video_url || globalCourseData.video_url)) || '';
+            try {
+                if (url.includes('youtube.com') || url.includes('youtu.be')) {
+                    if (!ytPlayer || !ytPlayer.getPlayerState) return null;
+                    return { playing: ytPlayer.getPlayerState() === 1, time: ytPlayer.getCurrentTime(), duration: ytPlayer.getDuration() };
+                }
+                const v = document.getElementById('html5-video-player');
+                if (!v) return null;
+                return { playing: !v.paused && !v.ended && v.readyState > 2, time: v.currentTime, duration: v.duration };
+            } catch (e) { return null; }
+        }
+        function resetWatchCtx() {
+            const lec = globalLectures[currentLectureIndex];
+            watchCtx = lec ? { courseId: globalCourseData.id, lectureId: lec.id === 'main-course-video' ? null : lec.id, key: lectureKeyOf(lec),
+                buckets: {}, sent: new Set(), pending: new Set(), seconds: 0, lastTime: null, lastTick: 0, length: 0, pos: 0 } : null;
+            if (!watchTimer) watchTimer = setInterval(watchTick, 1000);
+            if (!watchFlushTimer) watchFlushTimer = setInterval(() => flushWatch(), 15000);
+        }
+        function watchTick() {
+            const c = watchCtx;
+            if (!c || !studentUser) return;
+            const info = activePlayerInfo();
+            if (!info || !info.playing || document.hidden || !(info.duration >= 10)) { c.lastTime = null; return; }
+            const now = Date.now();
+            c.length = Math.round(info.duration);
+            c.pos = Math.round(info.time);
+            if (c.lastTime !== null) {
+                const delta = info.time - c.lastTime;
+                const wall = (now - c.lastTick) / 1000;
+                if (delta > 0 && delta <= wall * 2.6 + 0.5) {   // تشغيل طبيعي بدون قفز
+                    const idx = Math.floor(info.time / 5);
+                    c.buckets[idx] = (c.buckets[idx] || 0) + delta;
+                    if (c.buckets[idx] >= 4 && !c.sent.has(idx)) { c.pending.add(idx); c.sent.add(idx); }
+                    c.seconds += delta;
                 }
             }
+            c.lastTime = info.time; c.lastTick = now;
         }
+        async function flushWatch() {
+            const c = watchCtx;
+            if (!c || !studentUser || !c.length) return;
+            const secs = Math.round(c.seconds);
+            if (!c.pending.size && secs < 1) return;
+            const chunks = Array.from(c.pending);
+            c.pending = new Set(); c.seconds -= secs;
+            try {
+                const { data, error } = await supabaseClient.rpc('report_watch', {
+                    p_course: c.courseId, p_lecture: c.lectureId, p_length: c.length, p_chunks: chunks, p_position: c.pos, p_seconds: secs });
+                if (error) throw error;
+                const prev = watchMap[c.key];
+                watchMap[c.key] = { percent: data.percent, secs: data.watched_seconds };
+                updateWatchBadge();
+                if (!prev || prev.percent !== data.percent) renderSidebarLectures();
+            } catch (e) {
+                console.error(e);
+                chunks.forEach(x => { c.pending.add(x); c.sent.delete(x); }); c.seconds += secs;
+            }
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden) flushWatch(); });
+        window.addEventListener('pagehide', () => flushWatch());
+
+        // الجدول القديم (حسب الكورس) اتقفل: القياس بقى في report_watch
+        async function updateProgressInSupabase(percent) { return; }
 
         function switchTab(tabId) {
             const contents = document.querySelectorAll('.tab-content');

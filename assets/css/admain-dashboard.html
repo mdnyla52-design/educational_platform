@@ -525,6 +525,9 @@ button, input, select, textarea {
 <button id="tab-archive-btn" onclick="switchPanel('archive')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
 <i class="fa-solid fa-box-archive text-amber-500"></i> الأرشيف الأكاديمي
 </button>
+<button id="tab-watch-btn" onclick="switchPanel('watch')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
+<i class="fa-solid fa-chart-line text-emerald-500"></i> متابعة المشاهدة
+</button>
 <button id="tab-live-btn" onclick="switchPanel('live')" class="flex-1 basis-[100%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-red-500 bg-red-50 hover:bg-red-100 hover:text-red-700 active:scale-95">
 <i class="fa-solid fa-video animate-pulse"></i> البث المباشر (OBS)
 </button>
@@ -971,6 +974,28 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
     </div>
 </div>
 
+<!-- لوحة متابعة المشاهدة -->
+<div id="panel-watch" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up">
+    <div class="border-b border-gray-100 pb-4">
+        <h2 class="text-base sm:text-lg font-black text-slate-950 flex items-center gap-2"><i class="fa-solid fa-chart-line text-emerald-500"></i> متابعة مشاهدة الطلاب</h2>
+        <p class="text-[11px] text-gray-500 font-semibold mt-1">النسبة والدقائق محسوبة من الثواني اللي الفيديو اشتغل فيها فعلًا (السحب لآخر الفيديو مش بيتحسب). المحاضرة بتتحسب مكتملة عند 90% أو أكتر.</p>
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+        <button id="watch-mode-student" onclick="setWatchMode('student')" class="px-4 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white">حسب الطالب</button>
+        <button id="watch-mode-detail" onclick="setWatchMode('detail')" class="px-4 py-2 rounded-xl text-xs font-black bg-gray-100 text-gray-600">حسب المحاضرة</button>
+        <select id="watch-stage-filter" onchange="renderWatchTable()" class="px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold bg-white"><option value="">كل المراحل</option></select>
+        <input id="watch-search" oninput="renderWatchTable()" placeholder="بحث بالاسم أو المحاضرة" class="px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold flex-1 min-w-[160px]">
+        <button onclick="exportWatchCsv()" class="px-4 py-2 rounded-xl text-xs font-black bg-amber-500 hover:bg-amber-600 text-slate-950"><i class="fa-solid fa-file-excel"></i> تصدير Excel / CSV</button>
+    </div>
+    <div class="overflow-x-auto w-full rounded-2xl border border-gray-100">
+        <table class="w-full text-right text-xs font-semibold whitespace-nowrap min-w-[650px]">
+            <thead id="watch-thead" class="bg-slate-900 text-amber-300"></thead>
+            <tbody id="watch-tbody" class="divide-y divide-gray-100 text-slate-800"><tr><td class="text-center p-6 text-gray-400 font-bold">جاري التحميل...</td></tr></tbody>
+        </table>
+    </div>
+    <div id="watch-count" class="text-[11px] text-gray-400 font-bold"></div>
+</div>
+
 <!-- 6. لوحة الأرشيف الأكاديمي المطور -->
 <div id="panel-archive" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-8 hidden animate-scale-up">
     <div class="border-b border-gray-100 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -1339,7 +1364,7 @@ function showNotification(message, type = 'success') {
 // إدارة التنقل بين اللوحات الرئيسية (Switch Panels)
 // ==========================================
 function switchPanel(panelId) {
-    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'live'];
+    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'watch', 'live'];
     panels.forEach(id => {
         const p = document.getElementById(`panel-${id}`);
         const btn = document.getElementById(`tab-${id}-btn`);
@@ -1368,6 +1393,8 @@ function switchPanel(panelId) {
         loadLiveRoomData();
     } else if (panelId === 'archive') {
         loadArchivePanelData();
+    } else if (panelId === 'watch') {
+        loadWatchPanel();
     } else if (panelId === 'admin') {
         fetchAdminsList();
     } else if (panelId === 'notification') {
@@ -3915,6 +3942,64 @@ async function fetchHonorRollArchives() {
         console.error(e);
         tbody.innerHTML = `<tr><td colspan="7" class="text-center p-6 text-red-400 font-bold">خطأ في الأرشيف.</td></tr>`;
     }
+}
+
+// ===== متابعة المشاهدة =====
+let watchMode = 'student', watchStudents = [], watchDetails = [], watchRowsShown = [];
+function fmtMins(secs) { const m = Math.floor((secs || 0) / 60); const h = Math.floor(m / 60); return h ? `${h} س ${m % 60} د` : `${m} د`; }
+function setWatchMode(m) {
+    watchMode = m;
+    document.getElementById('watch-mode-student').className = 'px-4 py-2 rounded-xl text-xs font-black ' + (m === 'student' ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600');
+    document.getElementById('watch-mode-detail').className = 'px-4 py-2 rounded-xl text-xs font-black ' + (m === 'detail' ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600');
+    renderWatchTable();
+}
+async function loadWatchPanel() {
+    const tbody = document.getElementById('watch-tbody');
+    tbody.innerHTML = '<tr><td class="text-center p-6 text-gray-400 font-bold">جاري التحميل...</td></tr>';
+    try {
+        const [s, d] = await Promise.all([_supabase.rpc('admin_watch_summary'), _supabase.rpc('admin_watch_detail')]);
+        if (s.error) throw s.error; if (d.error) throw d.error;
+        watchStudents = s.data || []; watchDetails = d.data || [];
+        const sel = document.getElementById('watch-stage-filter');
+        if (sel.options.length <= 1) {
+            [...new Set(watchStudents.map(x => formatStage(x.stage)).filter(Boolean))].sort().forEach(st => { const o = document.createElement('option'); o.value = st; o.textContent = st; sel.appendChild(o); });
+        }
+        renderWatchTable();
+    } catch (e) {
+        console.error(e);
+        tbody.innerHTML = '<tr><td class="text-center p-6 text-red-500 font-bold">تعذر تحميل البيانات: ' + escapeHtml(e.message || '') + '</td></tr>';
+    }
+}
+function renderWatchTable() {
+    const stage = document.getElementById('watch-stage-filter').value;
+    const q = (document.getElementById('watch-search').value || '').trim().toLowerCase();
+    const thead = document.getElementById('watch-thead'), tbody = document.getElementById('watch-tbody');
+    const dt = v => v ? new Date(v).toLocaleDateString('ar-EG') : '---';
+    if (watchMode === 'student') {
+        const rows = watchStudents.filter(r => (!stage || formatStage(r.stage) === stage) && (!q || String(r.student_name || '').toLowerCase().includes(q)));
+        watchRowsShown = [['الطالب', 'المرحلة', 'الدقائق الفعلية', 'محاضرات بدأها', 'محاضرات أكملها (90%+)', 'آخر مشاهدة']].concat(
+            rows.map(r => [r.student_name, formatStage(r.stage), Math.round((r.total_seconds || 0) / 60), r.lectures_started, r.lectures_done, r.last_watch ? new Date(r.last_watch).toLocaleDateString('en-CA') : '']));
+        thead.innerHTML = '<tr>' + watchRowsShown[0].map(h => `<th class="p-3.5 px-4 font-black">${h}</th>`).join('') + '</tr>';
+        tbody.innerHTML = rows.length ? rows.map(r => `<tr class="hover:bg-gray-50"><td class="p-3.5 px-4 font-black">${escapeHtml(r.student_name || '')}</td><td class="p-3.5 text-gray-500">${escapeHtml(formatStage(r.stage) || '---')}</td><td class="p-3.5 font-black text-emerald-700">${fmtMins(r.total_seconds)}</td><td class="p-3.5">${r.lectures_started}</td><td class="p-3.5">${r.lectures_done}</td><td class="p-3.5 text-gray-400">${dt(r.last_watch)}</td></tr>`).join('') : '<tr><td colspan="6" class="text-center p-6 text-gray-400 font-bold">لا توجد بيانات.</td></tr>';
+        document.getElementById('watch-count').textContent = rows.length + ' طالب';
+    } else {
+        const rows = watchDetails.filter(r => (!stage || formatStage(r.stage) === stage) && (!q || String(r.student_name || '').toLowerCase().includes(q) || String(r.lecture_title || '').toLowerCase().includes(q) || String(r.course_title || '').toLowerCase().includes(q)));
+        watchRowsShown = [['الطالب', 'المرحلة', 'الكورس', 'المحاضرة', 'طول الفيديو (دقيقة)', 'الدقائق الفعلية', 'نسبة المشاهدة %', 'آخر مشاهدة']].concat(
+            rows.map(r => [r.student_name, formatStage(r.stage), r.course_title, r.lecture_title, Math.round((r.video_length || 0) / 60), Math.round((r.watched_seconds || 0) / 60), r.percent, r.last_watch ? new Date(r.last_watch).toLocaleDateString('en-CA') : '']));
+        thead.innerHTML = '<tr>' + watchRowsShown[0].map(h => `<th class="p-3.5 px-4 font-black">${h}</th>`).join('') + '</tr>';
+        tbody.innerHTML = rows.length ? rows.map(r => `<tr class="hover:bg-gray-50"><td class="p-3.5 px-4 font-black">${escapeHtml(r.student_name || '')}</td><td class="p-3.5 text-gray-500">${escapeHtml(formatStage(r.stage) || '---')}</td><td class="p-3.5">${escapeHtml(r.course_title || '')}</td><td class="p-3.5">${escapeHtml(r.lecture_title || '')}</td><td class="p-3.5">${fmtMins(r.video_length)}</td><td class="p-3.5 font-black text-emerald-700">${fmtMins(r.watched_seconds)}</td><td class="p-3.5 font-black ${r.percent >= 90 ? 'text-emerald-600' : 'text-amber-600'}">${r.percent}%</td><td class="p-3.5 text-gray-400">${dt(r.last_watch)}</td></tr>`).join('') : '<tr><td colspan="8" class="text-center p-6 text-gray-400 font-bold">لا توجد مشاهدات مسجلة بعد. الأرقام بتبدأ من النهاردة.</td></tr>';
+        document.getElementById('watch-count').textContent = rows.length + ' سجل';
+    }
+}
+function exportWatchCsv() {
+    const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const csv = '\uFEFF' + watchRowsShown.map(r => r.map(esc).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'watch-' + (watchMode === 'student' ? 'students' : 'lectures') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 async function fetchCertificatesAdmin() {
