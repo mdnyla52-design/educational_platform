@@ -265,6 +265,7 @@
         let timerInterval = null;
         let examId = null;
         let currentStudentId = null; 
+        let isAdminPreview = false;
         let isSubmitting = false; 
         let cheatAttempts = 0; 
 
@@ -402,8 +403,12 @@
                 examId = examData.id;
                 document.getElementById('course-title-header').innerText = examData.title;
 
+                // الأدمن: يفتح أي امتحان للمعاينة بدون اشتراك وبدون حفظ نتيجة
+                const { data: adminRowEx } = await supabaseClient.from('admins').select('id').eq('id', currentStudentId).maybeSingle();
+                isAdminPreview = !!adminRowEx;
+
                 // بوابة الاشتراك: الامتحان متاح فقط للمشتركين في الكورس
-                const { data: activeSubscription } = await supabaseClient
+                const { data: activeSubscription } = isAdminPreview ? { data: { id: 'admin' } } : await supabaseClient
                     .from('course_subscriptions')
                     .select('id')
                     .eq('student_id', currentStudentId)
@@ -420,7 +425,7 @@
                 }
 
                 // فحص سريع لوجود نتيجة سابقة
-                const { data: existingResult } = await supabaseClient
+                const { data: existingResult } = isAdminPreview ? { data: null } : await supabaseClient
                     .from('student_results')
                     .select('id')
                     .eq('student_id', currentStudentId)
@@ -758,6 +763,13 @@
             cleanExamStorageContext();
 
             lockInterfaceElements();
+
+            if (isAdminPreview) {
+                showCustomModal('success', 'معاينة الأدمن', 'تمت معاينة الامتحان. لم يتم حفظ أي نتيجة ولم تتأثر بيانات الطلاب.', [
+                    { text: 'العودة للوحة الإدارة', callback: () => window.location.href = 'admain-dashboard.html', primary: true }
+                ]);
+                return;
+            }
 
             try {
                 // التصحيح والحفظ يتمان على الخادم عبر دالة آمنة تتحقق من الاشتراك والمحاولة الواحدة

@@ -305,6 +305,18 @@
                     return;
                 }
 
+                const { data: adminRow } = await supabaseClient
+                    .from('admins')
+                    .select('id')
+                    .eq('id', authData.user.id)
+                    .maybeSingle();
+
+                if (adminRow) {
+                    showNotification('أهلاً بك يا أستاذ! جاري توجيهك إلى لوحة الإدارة...', 'success');
+                    setTimeout(() => { window.location.href = 'admain-dashboard.html'; }, 1000);
+                    return;
+                }
+
                 const { data: currentProfile, error: profileError } = await supabaseClient
                     .from('profiles')
                     .select('student_code, stage')

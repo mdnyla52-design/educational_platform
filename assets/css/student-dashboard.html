@@ -715,6 +715,12 @@
                     }
                 });
                 
+                // الأدمن: كل الكورسات مفتوحة
+                const { data: adminRowSd } = await supabaseClient.from('admins').select('id').eq('id', user.id).maybeSingle();
+                if (adminRowSd) {
+                    allCourses.forEach(c => { userSubs[String(c.id)] = 'active'; });
+                }
+
                 const videoProgressData = progressResponse?.data || [];
                 const progressMap = {};
                 

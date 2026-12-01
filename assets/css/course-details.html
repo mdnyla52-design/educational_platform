@@ -486,12 +486,18 @@
                 .maybeSingle();
             studentProfile = profile;
 
-            const { data: subscription, error: subError } = await supabaseClient
-                .from('course_subscriptions')
-                .select('*')
-                .eq('student_id', user.id)
-                .eq('course_id', courseId)
-                .maybeSingle();
+            // الأدمن: كل الكورسات مفتوحة له من غير اشتراك
+            const { data: adminRowCd } = await supabaseClient.from('admins').select('id').eq('id', user.id).maybeSingle();
+            const isAdminViewer = !!adminRowCd;
+
+            const { data: subscription, error: subError } = isAdminViewer
+                ? { data: { admin: true }, error: null }
+                : await supabaseClient
+                    .from('course_subscriptions')
+                    .select('*')
+                    .eq('student_id', user.id)
+                    .eq('course_id', courseId)
+                    .maybeSingle();
 
             if (subError || !subscription) {
                 showModernAlert('تنبيه أمني', 'عذراً، أنت غير مشترك في هذا الكورس أو بانتظار تفعيل الأدمن لحسابك.', 'error', 'student-dashboard.html');

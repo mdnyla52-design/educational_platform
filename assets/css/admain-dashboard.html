@@ -1211,6 +1211,18 @@ let lectureParts = [];
 let isLiveActive = false;
 const LIVE_ROOM_ID = "00000000-0000-0000-0000-000000000001"; 
 
+// حارس الأدمن: أي حد مش أدمن يتحول بره اللوحة
+document.documentElement.style.visibility = 'hidden';
+(async () => {
+    try {
+        const { data: { user } } = await _supabase.auth.getUser();
+        if (!user) { window.location.replace('login.html'); return; }
+        const { data: row } = await _supabase.from('admins').select('id').eq('id', user.id).maybeSingle();
+        if (!row) { window.location.replace('student-dashboard.html'); return; }
+        document.documentElement.style.visibility = '';
+    } catch (e) { window.location.replace('login.html'); }
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
 loadDashboardStats();
 fetchCoursesList();
