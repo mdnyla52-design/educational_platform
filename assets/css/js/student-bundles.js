@@ -7,7 +7,7 @@
       if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
       var list = document.getElementById('courses-list'); if (!list) return;
       var u = await supabaseClient.auth.getUser(); var user = u && u.data && u.data.user; if (!user) return;
-      var bq = await supabaseClient.from('bundles').select('*').eq('is_active', true).order('created_at', { ascending: false });
+      var bq = await supabaseClient.from('bundles').select('*').eq('is_active', true).or('expires_at.is.null,expires_at.gt.' + new Date().toISOString()).order('created_at', { ascending: false });
       var bundles = bq.data || []; if (!bundles.length) return;
       var ids = {}; bundles.forEach(function (b) { b.course_ids.forEach(function (c) { ids[c] = 1; }); });
       var cq = await supabaseClient.from('courses').select('id,title,price,stage,is_visible').in('id', Object.keys(ids).map(Number));

@@ -82,6 +82,7 @@
     var form = '<div class="' + card + '"><h3 class="text-sm font-black text-slate-800 mb-3">➕ باقة جديدة</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
       '<div><label class="text-[11px] font-bold text-gray-500">اسم الباقة</label><input id="bd-title" class="' + inp + '" placeholder="مثال: باقة النحو الكاملة"></div>' +
       '<div><label class="text-[11px] font-bold text-gray-500">سعر الباقة (ج.م)</label><input id="bd-price" type="number" min="0" class="' + inp + '" placeholder="100" oninput="OffersAdmin.recalc()"></div></div>' +
+      '<div class="mt-3"><label class="text-[11px] font-bold text-gray-500">تاريخ انتهاء العرض (اختياري)</label><input id="bd-exp" type="date" class="' + inp + '"></div>' +
       '<div class="mt-3"><label class="text-[11px] font-bold text-gray-500">وصف قصير (اختياري)</label><input id="bd-desc" class="' + inp + '"></div>' +
       '<div class="mt-3"><label class="text-[11px] font-bold text-gray-500">الكورسات في الباقة (اختار كورسين على الأقل)</label><div class="max-h-56 overflow-y-auto border border-gray-100 rounded-xl p-3 bg-gray-50/60">' + courseChecks('bd-c') + '</div></div>' +
       '<div id="bd-preview" class="mt-3 text-[11px] font-bold text-emerald-700"></div>' +
@@ -91,7 +92,7 @@
       var canDel = Number(b.sold) + Number(b.pending) === 0;
       return '<div class="' + card + '"><div class="flex flex-wrap items-center gap-2 justify-between"><div class="flex items-center gap-2"><span class="font-black text-sm text-slate-900">📦 ' + E(b.title) + '</span><span class="px-2 py-0.5 rounded-lg text-[10px] font-black ' + (b.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600') + '">' + (b.is_active ? 'نشطة' : 'موقوفة') + '</span></div>' +
         '<div class="text-sm font-black text-emerald-700">' + money(b.price) + ' <span class="text-[11px] text-gray-400 line-through font-bold">' + money(sum) + '</span></div></div>' +
-        (b.description ? '<div class="text-[11px] text-gray-500 font-semibold mt-1">' + E(b.description) + '</div>' : '') +
+        (b.expires_at ? '<div class="text-[11px] text-amber-700 font-bold mt-1">⏳ ينتهي العرض ' + dateAr(b.expires_at) + '</div>' : '') + (b.description ? '<div class="text-[11px] text-gray-500 font-semibold mt-1">' + E(b.description) + '</div>' : '') +
         '<ul class="text-[11px] font-semibold text-gray-600 mt-2 space-y-0.5">' + (b.courses || []).map(function (c) { return '<li>• ' + E(c.title) + ' <span class="text-gray-400">(' + money(c.price) + ')</span></li>'; }).join('') + '</ul>' +
         '<div class="text-[11px] font-semibold text-gray-500 mt-2">اتباعت: <b class="text-slate-800">' + b.sold + '</b>' + (Number(b.pending) ? ' (+' + b.pending + ' معلق)' : '') + ' | إيراد: <b class="text-slate-800">' + money(b.revenue) + '</b></div>' +
         '<div class="flex flex-wrap gap-2 mt-3"><button onclick="OffersAdmin.toggleBundle(' + b.id + ',' + (b.is_active ? 'false' : 'true') + ')" class="' + btn + (b.is_active ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700') + '">' + (b.is_active ? '⏸ إيقاف' : '▶ تفعيل') + '</button>' +
@@ -158,7 +159,7 @@
         if (!title) throw new Error('اكتب اسم الباقة');
         if (price === '' || Number(price) < 0) throw new Error('اكتب سعر الباقة');
         if (ids.length < 2) throw new Error('اختار كورسين على الأقل');
-        var r = await _supabase.from('bundles').insert({ title: title, description: document.getElementById('bd-desc').value.trim() || null, price: Number(price), course_ids: ids });
+        var r = await _supabase.from('bundles').insert({ title: title, description: document.getElementById('bd-desc').value.trim() || null, price: Number(price), course_ids: ids, expires_at: document.getElementById('bd-exp').value ? new Date(document.getElementById('bd-exp').value + 'T23:59:59').toISOString() : null });
         if (r.error) throw r.error;
         showNotification('تم إنشاء الباقة', 'success'); show('bundles');
       } catch (e) { err(e); }

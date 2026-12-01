@@ -402,7 +402,7 @@
             const msg = document.getElementById('coupon-msg');
             const code = (input.value || '').trim();
             const courseId = getCourseIdFromUrl(), bundleId = getBundleIdFromUrl();
-            if (!code) { appliedQuote = null; msg.textContent = ''; if (basePrice != null) renderTotals(basePrice, basePrice); return; }
+            if (!code) { appliedQuote = null; msg.textContent = ''; if (basePrice != null) resetTotals(); return; }
             const btn = document.getElementById('coupon-apply');
             btn.disabled = true; msg.className = 'text-[11px] font-bold text-gray-500'; msg.textContent = 'جاري التحقق...';
             try {
@@ -412,12 +412,12 @@
                     appliedQuote = null;
                     msg.className = 'text-[11px] font-bold text-red-600';
                     msg.textContent = (data && data.error) || 'الكود غير صالح';
-                    if (basePrice != null) renderTotals(basePrice, basePrice);
+                    if (basePrice != null) resetTotals();
                 } else {
                     appliedQuote = data;
                     msg.className = 'text-[11px] font-bold text-emerald-700';
                     msg.textContent = '✅ تم تطبيق الخصم: وفّرت ' + money(data.discount) + '. السعر بعد الخصم ' + money(data.final);
-                    renderTotals(data.base, data.final, 'خصم (' + data.code + ')');
+                    renderTotals(data.base, data.final, 'خصم (' + data.code + (data.credit > 0 ? ' + كورسات مشترك فيها' : '') + ')');
                 }
             } catch (e) {
                 msg.className = 'text-[11px] font-bold text-red-600';
@@ -426,6 +426,8 @@
             btn.disabled = false;
         }
         let basePrice = null;
+        let listPrice = null;
+        function resetTotals() { renderTotals(listPrice != null ? listPrice : basePrice, basePrice, 'خصم (كورسات مشترك فيها)'); }
         let isCourseLoaded = false;
 
         function getCourseIdFromUrl() {
@@ -444,11 +446,13 @@
             if (bundleId && !courseId) {
                 try {
                     const { data: b, error: bErr } = await _supabase.from('bundles').select('*').eq('id', bundleId).eq('is_active', true).maybeSingle();
+                    const { data: q0 } = await _supabase.rpc('quote_price', { p_course_id: null, p_bundle_id: bundleId, p_code: null });
+                    if (!q0 || !q0.ok) throw new Error((q0 && q0.error) || 'الباقة غير متاحة');
                     if (bErr) throw bErr;
                     if (!b) throw new Error('الباقة غير متاحة');
                     const { data: cs } = await _supabase.from('courses').select('id,title,price').in('id', b.course_ids);
                     isCourseLoaded = true;
-                    basePrice = Number(b.price) || 0;
+                    basePrice = Number(q0.final); listPrice = Number(q0.base);
                     document.getElementById('course-summary-title').innerText = '📦 ' + b.title;
                     document.getElementById('course-summary-subtitle').innerText = `باقة تضم ${b.course_ids.length} كورسات، بتتفعل كلها مرة واحدة`;
                     const bc = document.getElementById('bundle-courses');
@@ -458,10 +462,10 @@
                     document.getElementById('tab-center').classList.add('hidden');
                     document.getElementById('tab-vodafone').parentElement.classList.remove('grid-cols-3');
                     document.getElementById('tab-vodafone').parentElement.classList.add('grid-cols-2');
-                    renderTotals(basePrice, basePrice);
+                    resetTotals();
                 } catch (e) {
                     document.getElementById('course-summary-title').innerText = 'الباقة غير متاحة';
-                    document.getElementById('course-summary-subtitle').innerText = 'ممكن تكون اتوقفت أو الرابط غير صحيح';
+                    document.getElementById('course-summary-subtitle').innerText = (e && e.message) || 'ممكن تكون اتوقفت أو الرابط غير صحيح';
                     if (submitBtn) submitBtn.disabled = true;
                 }
                 return;
