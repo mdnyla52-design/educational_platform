@@ -169,13 +169,6 @@ button, input, select, textarea {
     <script defer src="/js/pwa.js"></script>
 </head>
 <body class="font-cairo bg-gray-50 text-gray-800 antialiased flex flex-col min-h-screen selection:bg-emerald-200 selection:text-emerald-900 overflow-x-hidden">
-    <!-- زر تبديل الوضع الليلي/النهاري (موحّد في كل صفحات المنصة) -->
-    <button id="theme-toggle-desktop" onclick="toggleTheme()" aria-label="تبديل الوضع الليلي"
-        class="theme-toggle-track fixed top-3 left-3 sm:top-4 sm:left-4 z-[9999] shadow-lg print:hidden">
-        <span class="theme-toggle-icon"><i class="fa-solid fa-sun"></i></span>
-        <span class="theme-toggle-icon"><i class="fa-solid fa-moon"></i></span>
-        <span class="theme-toggle-knob"><i id="theme-toggle-knob-icon" class="fa-solid fa-sun"></i></span>
-    </button>
 
 
 <!-- شاشة التحميل الاحترافية -->
@@ -442,7 +435,14 @@ button, input, select, textarea {
 <span class="text-[10px] sm:text-xs text-emerald-400 font-bold mt-1 block">نظام إدارة المحتوى والمسؤولين والبث V4.0</span>
 </div>
 </div>
-<div class="flex items-center gap-4">
+<div class="flex items-center gap-3 sm:gap-4">
+    <!-- زر تبديل الوضع الليلي/النهاري داخل الشريط العلوي (نفس مكانه في باقي الصفحات) -->
+    <button id="theme-toggle-desktop" onclick="toggleTheme()" aria-label="تبديل الوضع الليلي"
+        class="theme-toggle-track shadow-md shadow-emerald-950/20 print:hidden shrink-0 hover:scale-105 transition-transform">
+        <span class="theme-toggle-icon"><i class="fa-solid fa-sun"></i></span>
+        <span class="theme-toggle-icon"><i class="fa-solid fa-moon"></i></span>
+        <span class="theme-toggle-knob"><i id="theme-toggle-knob-icon" class="fa-solid fa-sun"></i></span>
+    </button>
     <div class="hidden md:flex flex-col items-end justify-center pr-4 border-r border-white/10">
         <span id="live-clock" class="text-sm font-bold text-emerald-400">00:00:00</span>
         <span id="live-date" class="text-[10px] text-gray-400">جاري التحميل...</span>
@@ -2325,6 +2325,8 @@ async function fetchCoursesList() {
 // نافذة عرض الطلاب المشتركين في كورس معيّن
 // ==========================================
 let currentCourseStudentsData = [];
+let currentCourseWatch = {};
+let currentCourseScores = {};
 let currentReportCourseId = null;
 let currentReportCourseTitle = '';
 
@@ -2345,13 +2347,27 @@ async function openCourseStudentsModal(courseId, courseTitle) {
     try {
         const { data, error } = await _supabase
             .from('course_subscriptions')
-            .select('id, status, created_at, profiles(id, full_name, student_code, student_phone, stage)')
+            .select('id, status, created_at, profiles(id, full_name, student_code, student_phone, parent_phone, stage)')
             .eq('course_id', courseId)
             .order('created_at', { ascending: false });
 
         if (error) throw error;
 
         currentCourseStudentsData = data || [];
+        currentCourseWatch = {};
+        currentCourseScores = {};
+        try {
+            const ids = (data || []).map(r => r.profiles && r.profiles.id).filter(Boolean);
+            const [{ data: subs }, { data: res }] = await Promise.all([
+                _supabase.rpc('admin_course_subscribers', { p_course: courseId }),
+                ids.length ? _supabase.from('student_results').select('student_id, score, exams!inner(course_id)').eq('exams.course_id', courseId).in('student_id', ids) : Promise.resolve({ data: [] })
+            ]);
+            (subs || []).forEach(w => { currentCourseWatch[w.student_id] = w.avg_percent; });
+            (res || []).forEach(r => {
+                const a = currentCourseScores[r.student_id] = currentCourseScores[r.student_id] || { sum: 0, n: 0 };
+                a.sum += Number(r.score) || 0; a.n++;
+            });
+        } catch (aggErr) { console.error('watch/score aggregates failed', aggErr); }
         renderCourseStudentsList(currentCourseStudentsData);
     } catch (e) {
         console.error(e);
@@ -2387,12 +2403,17 @@ function renderCourseStudentsList(rows) {
                         <span>${p.student_phone || '---'}</span>
                         ${p.stage ? `<span>${formatStage(p.stage)}</span>` : ''}
                     </div>
+                    <div class="text-[10px] font-black flex flex-wrap gap-x-2 mt-0.5">
+                        <span class="text-amber-600"><i class="fa-solid fa-clapperboard"></i> مشاهدة: ${currentCourseWatch[p.id] != null ? Math.round(currentCourseWatch[p.id]) + '%' : '—'}</span>
+                        <span class="text-blue-600"><i class="fa-solid fa-square-poll-vertical"></i> امتحانات: ${currentCourseScores[p.id] && currentCourseScores[p.id].n ? Math.round(currentCourseScores[p.id].sum / currentCourseScores[p.id].n) + '% (' + currentCourseScores[p.id].n + ')' : '—'}</span>
+                    </div>
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'}">
                     ${isActive ? 'مفعل' : 'معطل'}
                 </span>
+                <span title="رسالة واتساب لولي الأمر بتقرير هذا الكورس">${parentWaButton(p.id, p.parent_phone, 'modal')}</span>
                 <button onclick="openCourseStudentReportModal('${p.id}')" title="عرض تقرير الطالب الخاص بهذا الكورس (المحاضرات والدرجات)"
                         class="bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-600 w-8 h-8 rounded-xl text-[11px] font-black transition-all border border-blue-200 active:scale-95 shrink-0">
                     <i class="fa-solid fa-file-lines"></i>
@@ -3506,15 +3527,15 @@ async function deleteStudentAdmin(studentId) {
 
     if (res.isConfirmed) {
         try {
-            const { error } = await _supabase.from('profiles').delete().eq('id', studentId);
+            const { error } = await _supabase.rpc('admin_delete_student', { p_student: studentId });
             if (error) throw error;
 
-            showNotification('تم مسح ملف الطالب بنجاح 🗑️', 'success');
+            showNotification('تم مسح حساب الطالب وكل بياناته نهائيًا 🗑️', 'success');
             closeStudentModal();
             loadAllStudents();
             loadDashboardStats();
         } catch (err) {
-            showNotification('حدث خطأ أثناء محاولة الحذف: تأكد من تفعيل صلاحية الحذف في قاعدة البيانات', 'error');
+            showNotification('حدث خطأ أثناء محاولة الحذف: ' + (err.message || ''), 'error');
         }
     }
 }
@@ -4540,7 +4561,7 @@ async function clearChatScreen() {
 <script src="js/course-cert.js"></script>
 <script src="js/admin-course-certs.js"></script>
 <script src="js/admin-compete.js"></script>
-<script src="js/admin-stats.js?v=20261201d"></script>
+<script src="js/admin-stats.js?v=20261202a"></script>
 <script src="js/admin-coupons.js?v=20261201b"></script>
 <script src="js/chat-link.js"></script>
 <script src="js/push-subscribe.js"></script>

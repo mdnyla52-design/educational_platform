@@ -249,12 +249,19 @@
         [['أرقام أولياء أمور مسجلة', pr.with_phone], ['فتحات لرابط المتابعة (الفترة)', pr.views_range], ['إجمالي الفتحات', pr.views_total], ['طلاب اتفتح رابطهم', pr.students_viewed]].map(function (x) { return '<div class="bg-gray-50 rounded-xl p-3"><div class="text-lg font-black">' + fmt(x[1]) + '</div><div class="text-[10px] font-bold text-gray-500">' + x[0] + '</div></div>'; }).join('') + '</div>' +
         '<p class="text-[10px] font-semibold text-gray-400 mt-2">' + (pr.since ? 'عدّاد فتح الروابط شغال من ' + E(String(pr.since).slice(0, 10)) + '.' : 'عدّاد فتح روابط أولياء الأمور بدأ مع هذا التحديث، وهيبدأ يحسب من أول فتحة.') + '</p>');
   }
+  var fuStage = '';
+  function fuList() { var l = data.followup || []; return fuStage ? l.filter(function (s) { return (s.stage || '') === fuStage; }) : l; }
   function fu() {
-    var cnt = data.followup_counts || {};
+    var all = data.followup || [], list = fuList(), cnt = data.followup_counts || {};
+    if (fuStage) { cnt = {}; list.forEach(function (s) { cnt[s.reason] = (cnt[s.reason] || 0) + 1; }); }
+    var stages = []; all.forEach(function (s) { var g = s.stage || ''; if (g && stages.indexOf(g) < 0) stages.push(g); });
+    var sel = '<select onchange="StatsAdmin.fuFilter(this.value)" class="px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-black text-slate-700"><option value="">كل الصفوف</option>' + stages.map(function (g) { return '<option value="' + E(g) + '"' + (g === fuStage ? ' selected' : '') + '>' + E(g) + '</option>'; }).join('') + '</select>';
+    var shown = list.slice(0, 60);
     return '<div class="grid grid-cols-3 gap-3">' + kpi('درجات ضعيفة', fmt(cnt.low_score || 0), '<span class="text-[10px] font-bold text-gray-400">متوسط أقل من 50 (محاولتين+)</span>', '📉') + kpi('منقطعين', fmt(cnt.inactive || 0), '<span class="text-[10px] font-bold text-gray-400">مشتركين مدفوع وغايبين 14 يوم+</span>', '😴') + kpi('مشاهدة ضعيفة', fmt(cnt.low_watch || 0), '<span class="text-[10px] font-bold text-gray-400">مشتركين وتقدمهم أقل من 20%</span>', '🎬') + '</div>' +
-      box('طلاب محتاجين متابعة (أول 60)', table(['الطالب', 'الكود', 'الصف', 'السبب', 'متوسط الدرجات', 'آخر نشاط', 'هاتف الطالب', 'هاتف ولي الأمر', 'واتساب'], data.followup.map(function (s) {
+      '<div class="flex items-center gap-2 flex-wrap"><span class="text-xs font-black text-gray-500">فلتر المرحلة:</span>' + sel + '<span class="text-[11px] font-bold text-gray-400">' + fmt(list.length) + ' طالب' + (list.length > 60 ? ' (بيظهر أول 60)' : '') + '</span></div>' +
+      box('طلاب محتاجين متابعة', table(['الطالب', 'الكود', 'الصف', 'السبب', 'متوسط الدرجات', 'آخر نشاط', 'هاتف الطالب', 'هاتف ولي الأمر', 'واتساب', 'حذف'], shown.map(function (s) {
         var r = REASONS[s.reason] || ['', ''];
-        return ['<span class="pii">' + E(s.full_name) + '</span>', '<span class="pii">' + E(s.student_code || '') + '</span>', E(s.stage || ''), '<span class="px-2 py-0.5 rounded-lg text-[10px] font-black ' + r[1] + '">' + r[0] + '</span>', s.n_res ? s.avg_score + '%' : '-', E(s.last_active_date || 'لم يدخل'), '<span class="pii" dir="ltr">' + E(s.student_phone || '-') + '</span>', '<span class="pii" dir="ltr">' + E(s.parent_phone || '-') + '</span>', '<div class="flex flex-col gap-1">' + waBtn(s, 'student') + waBtn(s, 'parent') + '</div>'];
+        return ['<span class="pii">' + E(s.full_name) + '</span>', '<span class="pii">' + E(s.student_code || '') + '</span>', E(s.stage || ''), '<span class="px-2 py-0.5 rounded-lg text-[10px] font-black ' + r[1] + '">' + r[0] + '</span>', s.n_res ? s.avg_score + '%' : '-', E(s.last_active_date || 'لم يدخل'), '<span class="pii" dir="ltr">' + E(s.student_phone || '-') + '</span>', '<span class="pii" dir="ltr">' + E(s.parent_phone || '-') + '</span>', '<div class="flex flex-col gap-1">' + waBtn(s, 'student') + waBtn(s, 'parent') + '</div>', '<button onclick="StatsAdmin.delStudent(\'' + E(s.id) + '\')" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200 text-[10px] font-black hover:bg-red-600 hover:text-white active:scale-95 whitespace-nowrap"><i class="fa-solid fa-trash-can"></i> مسح</button>'];
       }), 'ما فيش طلاب محتاجين متابعة حاليًا 👏'), expBtn('followup'));
   }
 
@@ -270,7 +277,7 @@
       case 'watch': return ['المشاهدة حسب الكورس', [['الكورس', 'طلاب شاهدوا', 'متوسط التقدم', 'أكملوا 90%+']].concat(d.courses.filter(function (c) { return c.watchers > 0; }).map(function (c) { return [c.title, c.watchers, c.avg_watch, c.completed]; }))];
       case 'exams': return ['الامتحانات', [['الامتحان', 'الكورس', 'عدد الطلاب', 'عدد المحاولات', 'متوسط', 'نسبة النجاح']].concat(d.exams.map(function (e) { return [e.title, e.ctitle, e.attempts, e.tries, e.avg_score, e.pass_rate]; }))];
       case 'wrong': return ['أكتر الأسئلة غلطا', [['السؤال', 'الامتحان', 'إجابات', 'غلط', 'نسبة الغلط']].concat(d.wrong_questions.map(function (q) { return [q.q, q.etitle, q.answered, q.wrong, q.wrong_pct]; }))];
-      case 'followup': return ['طلاب محتاجين متابعة', [['الطالب', 'الكود', 'الصف', 'السبب', 'متوسط الدرجات', 'آخر نشاط', 'هاتف الطالب', 'هاتف ولي الأمر']].concat(d.followup.map(function (s) { return [s.full_name, s.student_code, s.stage, (REASONS[s.reason] || [''])[0], s.n_res ? s.avg_score : '', s.last_active_date || '', s.student_phone, s.parent_phone]; }))];
+      case 'followup': return ['طلاب محتاجين متابعة', [['الطالب', 'الكود', 'الصف', 'السبب', 'متوسط الدرجات', 'آخر نشاط', 'هاتف الطالب', 'هاتف ولي الأمر']].concat(fuList().map(function (s) { return [s.full_name, s.student_code, s.stage, (REASONS[s.reason] || [''])[0], s.n_res ? s.avg_score : '', s.last_active_date || '', s.student_phone, s.parent_phone]; }))];
     }
   }
   function download(name, text) {
@@ -282,6 +289,18 @@
 
   window.StatsAdmin = {
     go: function (s) { cur = s; render(); },
+    fuFilter: function (v) { fuStage = v || ''; render(); },
+    delStudent: async function (id) {
+      var st = (data.followup || []).filter(function (x) { return x.id === id; })[0]; if (!st) return;
+      var res = await Swal.fire({ title: 'مسح الطالب نهائيًا؟', html: 'هيتمسح <b>' + E(st.full_name || '') + '</b> وحسابه وكل اشتراكاته ونتايج امتحاناته ونقاطه وشهاداته، ومش هيقدر يدخل تاني ومفيش استرجاع.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc2626', cancelButtonColor: '#64748b', confirmButtonText: 'نعم، امسحه نهائيًا', cancelButtonText: 'تراجع' });
+      if (!res.isConfirmed) return;
+      try {
+        var r = await _supabase.rpc('admin_delete_student', { p_student: id }); if (r.error) throw r.error;
+        showNotification('تم مسح الطالب نهائيًا 🗑️', 'success');
+        data.followup = (data.followup || []).filter(function (x) { return x.id !== id; });
+        render(); reload();
+      } catch (e) { err(e); }
+    },
     preset: function (p) { setPreset(p); drawFilters(); if (p !== 'custom') reload(); },
     applyCustom: function () {
       var a = document.getElementById('st-from').value, b = document.getElementById('st-to').value;
