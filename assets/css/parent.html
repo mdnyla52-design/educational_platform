@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>متابعة الطالب | منصة العلم والإيمان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0f172a">
+<link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:#f1f5f9;color:#0f172a;line-height:1.8}
+.hero{background:linear-gradient(160deg,#0f172a,#064e3b);color:#fff;padding:26px 16px 52px;text-align:center;border-radius:0 0 30px 30px}
+.hero small{opacity:.75;font-size:12px}.hero h1{margin:6px 0 2px;font-size:22px}.hero .st{font-size:13px;color:#fcd34d;font-weight:700}
+.wrap{max-width:560px;margin:-34px auto 40px;padding:0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.k{background:#fff;border-radius:18px;padding:14px;text-align:center;box-shadow:0 6px 20px rgba(15,23,42,.07)}
+.k b{display:block;font-size:24px;font-weight:900;color:#047857}.k span{font-size:12px;color:#64748b;font-weight:700}
+.card{background:#fff;border-radius:20px;padding:16px;margin-top:12px;box-shadow:0 6px 20px rgba(15,23,42,.06)}
+h2{margin:0 0 10px;font-size:15px;font-weight:900}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px;font-weight:700}
+.row:last-child{border:0}.bar{height:9px;background:#e2e8f0;border-radius:9px;overflow:hidden;margin:4px 0 8px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#059669)}
+.good{color:#047857}.mid{color:#b45309}.low{color:#b91c1c}.muted{color:#64748b;font-size:12px;font-weight:600}
+.err{text-align:center;padding:60px 20px;font-weight:800}
+</style></head>
+<body>
+<div id="app"><div class="err">جاري التحميل...</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const sb = window.supabase.createClient('https://qevjftfnxcelrlsunagq.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884');
+const app = document.getElementById('app');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+function dt(x){try{return new Date(x).toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});}catch(e){return '---';}}
+function cls(p){return p>=60?'good':p>=40?'mid':'low';}
+(async function(){
+  const t = new URLSearchParams(location.search).get('t');
+  if(!t){app.innerHTML='<div class="err">الرابط غير صحيح.</div>';return;}
+  const {data,error} = await sb.rpc('parent_report',{p_token:t});
+  if(error||!data){app.innerHTML='<div class="err">الرابط غير صالح أو تم إيقافه. اطلب رابطًا جديدًا من إدارة المنصة.</div>';return;}
+  const r=data, ex=r.exams||[], cs=r.courses||[];
+  const avg = ex.length ? Math.round(ex.reduce((a,e)=>a+(Number(e.score)||0),0)/ex.length) : null;
+  app.innerHTML =
+   '<div class="hero"><small>منصة العلم والإيمان | متابعة ولي الأمر</small><h1>'+esc(r.name)+'</h1><div class="st">'+esc(r.stage||'')+'</div></div>'+
+   '<div class="wrap"><div class="grid">'+
+   '<div class="k"><b>'+(r.total_points||0)+'</b><span>إجمالي النقاط</span></div>'+
+   '<div class="k"><b>'+(r.weekly_points||0)+'</b><span>نقاط هذا الأسبوع</span></div>'+
+   '<div class="k"><b>'+(r.streak||0)+'</b><span>أيام متتالية 🔥</span></div>'+
+   '<div class="k"><b>'+(r.rank?('#'+r.rank):'--')+'</b><span>ترتيبه بين '+(r.rank_of||0)+' طالب بصفه</span></div></div>'+
+   '<div class="card"><h2>الدورات والمشاهدة</h2>'+(cs.length?cs.map(c=>{const tot=c.lectures_total||0,done=c.lectures_done||0,p=tot?Math.round(done*100/tot):0;return '<div><div class="row" style="border:0;padding-bottom:0"><span>'+esc(c.title)+'</span><span class="'+cls(p)+'">'+done+' / '+tot+' محاضرة</span></div><div class="bar"><i style="width:'+p+'%"></i></div><div class="muted">متوسط المشاهدة '+(c.avg_percent||0)+'% | وقت المشاهدة '+(c.minutes||0)+' دقيقة</div></div>';}).join('<hr style="border:0;border-top:1px solid #f1f5f9;margin:10px 0">'):'<div class="muted">لا توجد دورات مشترك بها حتى الآن.</div>')+'</div>'+
+   '<div class="card"><h2>نتائج الامتحانات'+(avg!==null?' <span class="'+cls(avg)+'" style="font-size:12px">(المتوسط '+avg+'%)</span>':'')+'</h2>'+(ex.length?ex.slice().reverse().slice(0,15).map(e=>'<div class="row"><span>'+esc(e.title)+'<div class="muted">'+dt(e.date)+'</div></span><span class="'+cls(Number(e.score)||0)+'">'+(e.score==null?'بانتظار التصحيح':e.score+'%')+'</span></div>').join(''):'<div class="muted">لم يؤدِّ امتحانات بعد.</div>')+'</div>'+
+   '<div class="card"><h2>لوحة الشرف والشهادات</h2><div class="row"><span>شهادات التفوق</span><span>'+(r.certificates||0)+' 🏆</span></div><div class="row"><span>ميداليات (ذهبية / فضية / برونزية)</span><span>'+(r.gold||0)+' / '+(r.silver||0)+' / '+(r.bronze||0)+'</span></div><div class="row"><span>أسابيع متتالية في لوحة الشرف</span><span>'+(r.honor_streak||0)+'</span></div></div>'+
+   '<div class="card"><div class="row"><span>آخر نشاط</span><span>'+(r.last_active?dt(r.last_active):'---')+'</span></div><div class="row"><span>تاريخ الانضمام</span><span>'+dt(r.joined)+'</span></div></div>'+
+   '<p class="muted" style="text-align:center;margin-top:14px">البيانات محدّثة لحظيًا. هذا الرابط خاص بك، لا تشاركه مع أحد.</p></div>';
+})();
+</script></body></html>
