@@ -113,6 +113,8 @@ window.addEventListener('message', async (ev) => {
   const ext = document.getElementById('ext');
   ext.href = data.url;
   ext.textContent = data.kind === 'pdf' ? 'فتح / تحميل ↗' : 'فتح في المتصفح ↗';
+  // صفحات HTML بتتعرض جوه المنصة بشكل كامل، والتخزين بيقدمها كنص خام - مفيش فايدة من زرار الفتح الخارجي ليها
+  if (data.kind === 'html') ext.style.display = 'none';
   const f = document.createElement('iframe');
   f.setAttribute('allowfullscreen','');
   if (data.kind === 'html') {
