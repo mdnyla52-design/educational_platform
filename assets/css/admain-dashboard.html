@@ -537,6 +537,7 @@ button, input, select, textarea {
 <button id="tab-stats-btn" onclick="switchPanel('stats')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95"><i class="fa-solid fa-chart-pie"></i> الإحصائيات</button>
 <button id="tab-offers-btn" onclick="switchPanel('offers')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95"><i class="fa-solid fa-tags"></i> الخصومات والباقات</button>
 <button id="tab-compete-btn" onclick="switchPanel('compete')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95"><i class="fa-solid fa-trophy"></i> المنافسة</button>
+<button id="tab-corner-btn" onclick="switchPanel('corner')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95"><i class="fa-solid fa-bullseye"></i> الركن</button>
 <button id="tab-watch-btn" onclick="switchPanel('watch')" class="flex-1 basis-[45%] sm:basis-auto min-w-[120px] sm:min-w-[140px] py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-300 flex items-center justify-center gap-1.5 text-gray-500 hover:bg-gray-50 hover:text-slate-700 active:scale-95">
 <i class="fa-solid fa-chart-line text-emerald-500"></i> متابعة المشاهدة
 </button>
@@ -1009,6 +1010,7 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
 <div id="panel-stats" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up"></div>
 <div id="panel-offers" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up"></div>
 <div id="panel-compete" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up"></div>
+<div id="panel-corner" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up"></div>
 
 <div id="panel-watch" class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 space-y-5 hidden animate-scale-up">
     <div class="border-b border-gray-100 pb-4">
@@ -1400,7 +1402,7 @@ function showNotification(message, type = 'success') {
 // إدارة التنقل بين اللوحات الرئيسية (Switch Panels)
 // ==========================================
 function switchPanel(panelId) {
-    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'stats', 'offers', 'compete', 'watch', 'live'];
+    const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'stats', 'offers', 'compete', 'corner', 'watch', 'live'];
     panels.forEach(id => {
         const p = document.getElementById(`panel-${id}`);
         const btn = document.getElementById(`tab-${id}-btn`);
@@ -1435,6 +1437,8 @@ function switchPanel(panelId) {
         loadStatsPanel();
     } else if (panelId === 'compete') {
         loadCompetePanel();
+    } else if (panelId === 'corner') {
+        loadCornerPanel();
     } else if (panelId === 'watch') {
         loadWatchPanel();
     } else if (panelId === 'admin') {
@@ -4565,8 +4569,9 @@ async function clearChatScreen() {
 <script src="js/course-cert.js"></script>
 <script src="js/admin-course-certs.js"></script>
 <script src="js/admin-compete.js"></script>
+<script src="js/admin-corner.js?v=20261203b"></script>
 <script src="js/admin-stats.js?v=20261202a"></script>
-<script src="js/admin-coupons.js?v=20261201b"></script>
+<script src="js/admin-coupons.js?v=20261203a"></script>
 <script src="js/chat-link.js"></script>
 <script src="js/push-subscribe.js"></script>
 <script src="js/admin-push.js"></script>

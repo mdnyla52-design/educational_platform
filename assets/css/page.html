@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>الركن | منصة العلم والإيمان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
+<style>
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:#0f172a;color:#0f172a;display:flex;flex-direction:column}
+header{background:#0f172a;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+header .tt{font-weight:900;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .em{font-size:20px}
+.btn{background:#10b981;color:#fff;border:0;border-radius:12px;padding:7px 14px;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.ghost{background:rgba(255,255,255,.12)}
+.btn.gold{background:#f59e0b}
+main{flex:1;min-height:0;position:relative;background:#f1f5f9}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.err{text-align:center;padding:80px 20px;font-weight:800;color:#e2e8f0}
+.note{background:#fffbeb;color:#92400e;font-size:11px;font-weight:700;padding:6px 14px;text-align:center;flex-shrink:0}
+#board{position:absolute;top:0;left:0;bottom:0;width:min(340px,92vw);background:#fff;box-shadow:4px 0 24px rgba(15,23,42,.25);z-index:20;display:none;flex-direction:column;border-radius:0 18px 18px 0}
+#board.open{display:flex}
+#board .bh{background:#0f172a;color:#fff;padding:12px 16px;font-weight:900;font-size:14px;display:flex;align-items:center;gap:8px;border-radius:0 18px 0 0}
+#board .bl{flex:1;overflow-y:auto;padding:10px}
+.brow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid #f1f5f9;margin-bottom:8px;background:#fff}
+.brow.me{background:#fffbeb;border-color:#fcd34d}
+.brow .rk{font-weight:900;font-size:14px;width:30px;height:30px;border-radius:10px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.brow.me .rk{background:#f59e0b;color:#fff}
+.brow .nm{font-weight:900;font-size:12px;color:#0f172a}
+.brow .st{font-weight:700;font-size:10px;color:#94a3b8}
+.brow .sc{margin-inline-start:auto;text-align:left;flex-shrink:0}
+.brow .sc b{font-size:15px;color:#dc2626}
+.brow .sc span{display:block;font-size:9px;font-weight:700;color:#94a3b8}
+#toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;font-weight:900;font-size:12px;padding:10px 18px;border-radius:999px;z-index:30;display:none;box-shadow:0 8px 24px rgba(15,23,42,.35);white-space:nowrap}
+</style></head>
+<body>
+<header>
+  <button class="btn ghost" onclick="history.length>1?history.back():location.href='student-dashboard.html'">→ رجوع</button>
+  <span class="em" id="em">🎯</span>
+  <span class="tt" id="tt">جاري التحميل...</span>
+  <button class="btn gold" id="boardBtn" style="display:none" onclick="toggleBoard()">🏆 النتائج</button>
+  <a class="btn" id="ext" href="#" target="_blank" rel="noopener">فتح في المتصفح ↗</a>
+</header>
+<div class="note" id="note" style="display:none"></div>
+<main id="app"><div class="err">جاري التحميل...</div></main>
+<div id="board">
+  <div class="bh">🏆 ترتيب التحدي <button class="btn ghost" style="margin-inline-start:auto;padding:4px 10px" onclick="toggleBoard()">✕</button></div>
+  <div class="bl" id="boardList"><div class="err" style="color:#94a3b8;padding:40px 10px">جاري التحميل...</div></div>
+</div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const sb = window.supabase.createClient('https://qevjftfnxcelrlsunagq.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884');
+const app = document.getElementById('app');
+let frame = null, pageId = null;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(()=>{ t.style.display='none'; }, 3500);
+}
+function toggleBoard(){ document.getElementById('board').classList.toggle('open'); loadBoard(); }
+async function loadBoard(){
+  const box = document.getElementById('boardList');
+  if (!document.getElementById('board').classList.contains('open')) return;
+  box.innerHTML = '<div class="err" style="color:#94a3b8;padding:40px 10px">جاري التحميل...</div>';
+  try {
+    const { data, error } = await sb.rpc('corner_leaderboard', { p_page: pageId });
+    if (error) throw error;
+    const rows = data || [];
+    if (!rows.length) { box.innerHTML = '<div class="err" style="color:#94a3b8;padding:40px 10px">لسه مفيش نتايج - كن أول واحد يخلص التحدي! 💪</div>'; return; }
+    const top = rows.slice(0, 50);
+    const me = rows.find(r => r.is_me);
+    let html = '';
+    if (me) html += '<div style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-weight:900;font-size:11px;padding:8px 12px;border-radius:12px;margin-bottom:10px;text-align:center">ترتيبك: #' + me.rank + ' بـ ' + me.score + ' نقطة</div>';
+    html += top.map(r =>
+      '<div class="brow' + (r.is_me ? ' me' : '') + '">' +
+        '<span class="rk">' + r.rank + '</span>' +
+        '<div style="min-width:0"><div class="nm">' + esc(r.full_name || 'طالب') + (r.is_me ? ' (أنت)' : '') + '</div>' +
+        '<div class="st">' + esc(r.stage || '') + '</div></div>' +
+        '<div class="sc"><b>' + r.score + '</b> نقطة<span>' + r.correct + ' صح من ' + r.attempted + '</span></div>' +
+      '</div>').join('');
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = '<div class="err" style="color:#94a3b8;padding:40px 10px">تعذر تحميل النتايج.</div>';
+  }
+}
+// استقبال النتيجة من صفحة التحدي جوه الـ iframe بس (مش من أي مصدر تاني)
+window.addEventListener('message', async (ev) => {
+  try {
+    if (!frame || ev.source !== frame.contentWindow) return;
+    const d = ev.data;
+    if (!d || d.type !== 'corner-result') return;
+    const score = Math.floor(Number(d.score)), correct = Math.floor(Number(d.correct)), attempted = Math.floor(Number(d.attempted));
+    if (!isFinite(score) || !isFinite(correct) || !isFinite(attempted)) return;
+    if (score < 0 || correct < 0 || attempted < 0 || score > 100000 || correct > 100000 || attempted > 100000) return;
+    const { data, error } = await sb.rpc('corner_submit', { p_page: pageId, p_score: score, p_correct: correct, p_attempted: attempted });
+    if (error) throw error;
+    if (data && data.recorded) toast('✅ اتسجلت نتيجتك: ' + score + ' نقطة');
+    else toast('نتيجتك مسجلة من قبل - المحاولة الأولى هي اللي بتحسب');
+    loadBoard();
+  } catch (e) { toast('تعذر تسجيل النتيجة'); }
+});
+(async function(){
+  const id = new URLSearchParams(location.search).get('id');
+  if (!id) { app.innerHTML='<div class="err">رابط غير صالح.</div>'; return; }
+  const { data, error } = await sb.from('corner_pages').select('*').eq('id', id).eq('is_active', true).maybeSingle();
+  if (error || !data) { app.innerHTML='<div class="err">الصفحة دي مش متاحة حاليًا.</div>'; document.getElementById('tt').textContent='غير متاح'; return; }
+  pageId = data.id;
+  document.getElementById('tt').textContent = data.title;
+  document.getElementById('em').textContent = data.emoji || '🎯';
+  document.title = data.title + ' | منصة العلم والإيمان';
+  const ext = document.getElementById('ext');
+  ext.href = data.url;
+  ext.textContent = data.kind === 'pdf' ? 'فتح / تحميل ↗' : 'فتح في المتصفح ↗';
+  const f = document.createElement('iframe');
+  f.setAttribute('allowfullscreen','');
+  if (data.kind === 'html') {
+    // صفحة مرفوعة من الأدمن: شغّل سكريبتاتها لكن في صندوق معزول تمامًا عن بيانات المنصة
+    f.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads');
+    document.getElementById('boardBtn').style.display = '';
+  }
+  if (data.kind === 'link') {
+    const n = document.getElementById('note');
+    n.style.display='block';
+    n.textContent = 'لو الصفحة ما ظهرتش جوه المنصة، الموقع الخارجي بيمنع التضمين - استخدم زرار "فتح في المتصفح".';
+  }
+  f.src = data.url;
+  app.innerHTML='';
+  app.appendChild(f);
+  frame = f;
+})();
+</script>
+</body>
+</html>

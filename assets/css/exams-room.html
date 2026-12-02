@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>ركن الامتحانات | منصة العلم والإيمان</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config = { theme: { extend: { fontFamily: { cairo: ['Cairo', 'sans-serif'] } } } }</script>
+<link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
+</head>
+<body class="font-cairo bg-[#f4f7fe] min-h-screen">
+<header class="bg-slate-900 text-white px-4 py-3 flex items-center gap-3 sticky top-0 z-10">
+  <a href="student-dashboard.html" class="bg-white/10 hover:bg-white/20 text-white text-xs font-black px-3.5 py-2 rounded-xl transition-colors">→ رجوع</a>
+  <span class="text-xl">📝</span>
+  <h1 class="font-black text-sm flex-1">ركن الامتحانات</h1>
+</header>
+<main class="max-w-2xl mx-auto p-4 space-y-5" id="app">
+  <div class="text-center text-gray-400 font-bold text-sm py-20">جاري التحميل...</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SUPABASE_URL = 'https://qevjftfnxcelrlsunagq.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const app = document.getElementById('app');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+(async function(){
+  try {
+    const { data: { user } } = await sb.auth.getUser();
+    if (!user) { window.location.href = 'login.html'; return; }
+
+    const subsRes = await sb.from('course_subscriptions').select('course_id, status').eq('student_id', user.id);
+    const activeIds = [...new Set((subsRes.data || []).filter(s => s.status === 'active').map(s => Number(s.course_id)))];
+    if (!activeIds.length) {
+      app.innerHTML = '<div class="text-center py-20 space-y-3"><div class="text-4xl">📭</div><p class="font-black text-gray-500 text-sm">أنت مش مشترك في أي كورس لسه، فمفيش امتحانات هنا.</p></div>';
+      return;
+    }
+
+    const [coursesRes, examsRes, lecturesRes, resultsRes] = await Promise.all([
+      sb.from('courses').select('id, title').in('id', activeIds),
+      sb.from('exams').select('id, title, duration_minutes, course_id, lecture_id, is_active').in('course_id', activeIds),
+      sb.from('lectures').select('id, course_id').in('course_id', activeIds),
+      sb.from('student_results').select('exam_id, score, submission_date').eq('student_id', user.id)
+    ]);
+
+    const courseName = {}; (coursesRes.data || []).forEach(c => courseName[String(c.id)] = c.title);
+    const lectureCourse = {}; (lecturesRes.data || []).forEach(l => lectureCourse[String(l.id)] = l.course_id);
+
+    let exams = (examsRes.data || []).slice();
+    const lectureIds = (lecturesRes.data || []).map(l => l.id);
+    if (lectureIds.length) {
+      const lex = await sb.from('exams').select('id, title, duration_minutes, course_id, lecture_id, is_active').in('lecture_id', lectureIds);
+      (lex.data || []).forEach(e => { if (!exams.some(x => x.id === e.id)) exams.push(e); });
+    }
+    exams = exams.filter(e => e.is_active !== false);
+
+    const myResult = {};
+    (resultsRes.data || []).forEach(r => {
+      const k = String(r.exam_id);
+      if (!myResult[k] || new Date(r.submission_date) > new Date(myResult[k].submission_date)) myResult[k] = r;
+    });
+
+    if (!exams.length) {
+      app.innerHTML = '<div class="text-center py-20 space-y-3"><div class="text-4xl">🎉</div><p class="font-black text-gray-500 text-sm">مفيش امتحانات متاحة في كورساتك حاليًا.</p></div>';
+      return;
+    }
+
+    // ترتيب: اللي لسه ما تتحلش الأول، وبعدين حسب الكورس
+    exams.sort((a, b) => {
+      const ad = myResult[String(a.id)] ? 1 : 0, bd = myResult[String(b.id)] ? 1 : 0;
+      if (ad !== bd) return ad - bd;
+      return String(a.title).localeCompare(String(b.title), 'ar');
+    });
+
+    const groups = {};
+    exams.forEach(e => {
+      const cid = e.course_id || lectureCourse[String(e.lecture_id)] || 0;
+      const key = String(cid);
+      if (!groups[key]) groups[key] = { name: courseName[key] || 'عام', rows: [] };
+      groups[key].rows.push({ e: e, cid: cid });
+    });
+
+    let done = 0;
+    exams.forEach(e => { if (myResult[String(e.id)]) done++; });
+
+    let html = '<div class="bg-white border border-emerald-100 rounded-3xl p-4 flex items-center gap-3 shadow-sm">' +
+      '<div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-clipboard-list"></i></div>' +
+      '<div class="flex-1"><div class="font-black text-gray-950 text-sm">كل امتحانات كورساتك في مكان واحد</div>' +
+      '<div class="text-[11px] font-bold text-gray-400">أديت ' + done + ' من ' + exams.length + ' امتحان</div></div></div>';
+
+    Object.keys(groups).forEach(key => {
+      const g = groups[key];
+      html += '<div class="space-y-2"><h2 class="font-black text-gray-950 text-sm flex items-center gap-2 px-1"><i class="fa-solid fa-book-open text-emerald-600 text-xs"></i>' + esc(g.name) + '</h2>';
+      g.rows.forEach(function (row) {
+        const e = row.e, r = myResult[String(e.id)];
+        const link = 'exam.html?exam_id=' + encodeURIComponent(e.id) + '&course_id=' + encodeURIComponent(row.cid);
+        html += '<div class="bg-white border border-gray-100 rounded-2xl p-4 flex items-center gap-3 shadow-sm">' +
+          '<div class="flex-1 min-w-0"><div class="font-black text-gray-950 text-xs leading-snug">' + esc(e.title) + '</div>' +
+          '<div class="text-[10px] font-bold text-gray-400 mt-1 flex flex-wrap gap-x-3">' +
+          (e.duration_minutes ? '<span><i class="fa-regular fa-clock"></i> ' + e.duration_minutes + ' دقيقة</span>' : '') +
+          (r ? '<span class="text-emerald-600"><i class="fa-solid fa-circle-check"></i> درجتك: ' + r.score + '%</span>' : '<span class="text-amber-600"><i class="fa-regular fa-circle"></i> لسه ما امتحنتش</span>') +
+          '</div></div>' +
+          (r
+            ? '<a href="review-exam.html?exam_id=' + encodeURIComponent(e.id) + '" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black px-3.5 py-2.5 rounded-xl whitespace-nowrap active:scale-95 transition-all">مراجعة</a>'
+            : '<a href="' + link + '" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black px-3.5 py-2.5 rounded-xl whitespace-nowrap active:scale-95 transition-all">ابدأ الامتحان</a>') +
+          '</div>';
+      });
+      html += '</div>';
+    });
+    app.innerHTML = html;
+  } catch (e) {
+    app.innerHTML = '<div class="text-center text-red-500 font-bold text-sm py-20">حصل خطأ أثناء التحميل. جرّب تحديث الصفحة.</div>';
+  }
+})();
+</script>
+</body>
+</html>
