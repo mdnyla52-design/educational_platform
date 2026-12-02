@@ -116,16 +116,28 @@ window.addEventListener('message', async (ev) => {
   const f = document.createElement('iframe');
   f.setAttribute('allowfullscreen','');
   if (data.kind === 'html') {
-    // صفحة مرفوعة من الأدمن: شغّل سكريبتاتها لكن في صندوق معزول تمامًا عن بيانات المنصة
+    // صفحة مرفوعة من الأدمن: التخزين بيقدم HTML كنص عادي، فبنجيب المحتوى ونعرضه في srcdoc داخل صندوق معزول تمامًا عن بيانات المنصة
     f.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads');
     document.getElementById('boardBtn').style.display = '';
+    try {
+      const res = await fetch(data.url);
+      if (!res.ok) throw new Error('fetch failed');
+      let html = await res.text();
+      // الروابط النسبية جوه الصفحة تتحل على مجلد التخزين
+      const base = '<base href="' + data.url.slice(0, data.url.lastIndexOf('/') + 1) + '">';
+      html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + base) : base + html;
+      f.srcdoc = html;
+    } catch (e) {
+      app.innerHTML = '<div class="err">تعذر تحميل الصفحة - جرّب زرار "فتح في المتصفح" فوق.</div>';
+      return;
+    }
   }
   if (data.kind === 'link') {
     const n = document.getElementById('note');
     n.style.display='block';
     n.textContent = 'لو الصفحة ما ظهرتش جوه المنصة، الموقع الخارجي بيمنع التضمين - استخدم زرار "فتح في المتصفح".';
   }
-  f.src = data.url;
+  if (data.kind !== 'html') f.src = data.url;
   app.innerHTML='';
   app.appendChild(f);
   frame = f;
