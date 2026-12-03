@@ -278,6 +278,10 @@
           var path = b.url.split('/object/public/pages/')[1];
           await _supabase.storage.from('pages').remove([decodeURIComponent(path)]);
         }
+        if (b && b.kind === 'exam' && b.url) {
+          var em = b.url.match(/exam_id=([0-9a-fA-F-]{36})/);
+          if (em) { var ed = await _supabase.from('exams').delete().eq('id', em[1]); if (ed.error) return err(ed.error); }
+        }
         showNotification('اتحذفت', 'success');
         if (editId === id) { editId = null; pickedFile = null; }
         await reload();
