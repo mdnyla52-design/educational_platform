@@ -7,28 +7,136 @@
 <title>ركن الامتحانات | منصة العلم والإيمان</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdn.tailwindcss.com"></script>
 <script>tailwind.config = { theme: { extend: { fontFamily: { cairo: ['Cairo', 'sans-serif'] } } } }</script>
 <link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
+<style>
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.rise{animation:fadeUp .45s cubic-bezier(.22,1,.36,1) both}
+.hero-bg{background:radial-gradient(1200px 400px at 80% -10%,rgba(16,185,129,.25),transparent 60%),radial-gradient(900px 350px at 10% 110%,rgba(139,92,246,.18),transparent 60%),#0f172a}
+.chip{transition:all .2s}
+.card-hover{transition:transform .25s,box-shadow .25s}
+.card-hover:hover{transform:translateY(-2px);box-shadow:0 10px 30px -12px rgba(15,23,42,.18)}
+</style>
 </head>
-<body class="font-cairo bg-[#f4f7fe] min-h-screen">
-<header class="bg-slate-900 text-white px-4 py-3 flex items-center gap-3 sticky top-0 z-10">
-  <a href="student-dashboard.html" class="bg-white/10 hover:bg-white/20 text-white text-xs font-black px-3.5 py-2 rounded-xl transition-colors">→ رجوع</a>
-  <span class="text-xl">📝</span>
-  <h1 class="font-black text-sm flex-1">ركن الامتحانات</h1>
+<body class="font-cairo bg-[#f4f6fb] min-h-screen">
+
+<header class="hero-bg text-white px-4 pt-4 pb-10 sticky-top">
+  <div class="max-w-2xl mx-auto flex items-center gap-3">
+    <a href="student-dashboard.html" class="bg-white/10 hover:bg-white/20 text-white text-xs font-black px-3.5 py-2 rounded-xl transition-colors">→ رجوع</a>
+    <span class="text-xl">📝</span>
+    <h1 class="font-black text-sm flex-1">ركن الامتحانات</h1>
+  </div>
+  <div class="max-w-2xl mx-auto mt-5 space-y-1">
+    <h2 class="font-black text-xl sm:text-2xl">امتحاناتك كلها في مكان واحد ✨</h2>
+    <p class="text-[11px] sm:text-xs font-bold text-slate-400">امتحانات كورساتك ومسابقات المنصة - ادخل، امتحن، وشوف ترتيبك</p>
+  </div>
+  <div class="max-w-2xl mx-auto mt-4 grid grid-cols-3 gap-2" id="stats"></div>
 </header>
-<main class="max-w-2xl mx-auto p-4 space-y-5" id="app">
-  <div class="text-center text-gray-400 font-bold text-sm py-20">جاري التحميل...</div>
+
+<main class="max-w-2xl mx-auto px-4 -mt-5 pb-10 space-y-6">
+  <div id="chips" class="flex gap-2 flex-wrap"></div>
+  <div id="app" class="space-y-6">
+    <div class="text-center text-gray-400 font-bold text-sm py-20">جاري التحميل...</div>
+  </div>
 </main>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL = 'https://qevjftfnxcelrlsunagq.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.getElementById('app');
+const chipsBox = document.getElementById('chips');
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+let ALL = [], FILTER = 'all';
+
+function drawChips(){
+  const defs = [['all','الكل'],['todo','لسه ما امتحنتهوش'],['done','خلصته'],['comp','المسابقات 🏆']];
+  chipsBox.innerHTML = defs.map(d =>
+    '<button data-f="'+d[0]+'" class="chip text-[11px] font-black px-4 py-2 rounded-full border '+(FILTER===d[0]?'bg-slate-900 text-white border-slate-900 shadow-md':'bg-white text-gray-500 border-gray-200')+'">'+d[1]+'</button>'
+  ).join('');
+  chipsBox.querySelectorAll('button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; drawChips(); draw(); });
+}
+
+function examCard(x, i){
+  const e = x.e;
+  const done = !!x.res;
+  const comp = x.comp;
+  const locked = x.locked;
+  let iconCls = 'bg-amber-50 text-amber-500 border-amber-100';
+  let icon = 'fa-hourglass-half';
+  if (done) { iconCls = 'bg-emerald-50 text-emerald-600 border-emerald-100'; icon = 'fa-circle-check'; }
+  else if (comp) { iconCls = 'bg-violet-50 text-violet-600 border-violet-100'; icon = 'fa-trophy'; }
+  if (locked) { iconCls = 'bg-gray-50 text-gray-400 border-gray-100'; icon = 'fa-lock'; }
+
+  let status = '';
+  if (done) {
+    status = '<span class="text-emerald-600"><i class="fa-solid fa-circle-check"></i> درجتك: ' + x.res.score + '%</span>' +
+      (x.rank ? '<span class="text-amber-600"><i class="fa-solid fa-medal"></i> ترتيبك: #' + x.rank + ' من ' + x.takers + '</span>' : '');
+  } else if (locked) {
+    status = '<span class="text-gray-400"><i class="fa-solid fa-lock"></i> للمشتركين في الكورس</span>';
+  } else {
+    status = '<span class="text-amber-600"><i class="fa-regular fa-circle"></i> لسه ما امتحنتش</span>' +
+      (x.takers ? '<span class="text-gray-400"><i class="fa-solid fa-users"></i> ' + x.takers + ' طالب امتحنوا</span>' : '');
+  }
+
+  let cta = '';
+  if (done) {
+    cta = '<a href="review-exam.html?exam_id=' + encodeURIComponent(e.id) + '" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black px-3.5 py-2.5 rounded-xl whitespace-nowrap active:scale-95 transition-all">مراجعة</a>';
+    if (x.cornerId) cta += '<a href="page.html?id=' + x.cornerId + '" class="bg-violet-600 text-white text-[11px] font-black px-3.5 py-2.5 rounded-xl whitespace-nowrap active:scale-95 transition-all">🏆 الترتيب</a>';
+  } else if (locked) {
+    cta = '<a href="course-details.html?id=' + encodeURIComponent(x.cid) + '" class="bg-gray-100 text-gray-500 text-[11px] font-black px-3.5 py-2.5 rounded-xl whitespace-nowrap active:scale-95 transition-all">تفاصيل الكورس</a>';
+  } else {
+    const link = 'exam.html?exam_id=' + encodeURIComponent(e.id) + (comp && x.cornerId ? '&corner=' + x.cornerId : '&course_id=' + encodeURIComponent(x.cid || ''));
+    cta = '<a href="' + link + '" class="' + (comp ? 'bg-violet-600 hover:bg-violet-500' : 'bg-emerald-600 hover:bg-emerald-500') + ' text-white text-[11px] font-black px-4 py-2.5 rounded-xl whitespace-nowrap shadow-md active:scale-95 transition-all">' + (comp ? 'دخول المسابقة' : 'ابدأ الامتحان') + '</a>';
+  }
+
+  return '<div class="rise card-hover bg-white border border-gray-100 rounded-3xl p-4 flex items-center gap-3 shadow-sm" style="animation-delay:' + (i * 60) + 'ms">' +
+    '<div class="w-11 h-11 rounded-2xl border ' + iconCls + ' flex items-center justify-center text-lg flex-shrink-0"><i class="fa-solid ' + icon + '"></i></div>' +
+    '<div class="flex-1 min-w-0 space-y-1">' +
+      '<div class="font-black text-gray-950 text-xs leading-snug">' + esc(e.title) + (comp ? ' <span class="text-[9px] font-black text-violet-500 bg-violet-50 px-1.5 py-0.5 rounded-md">مسابقة</span>' : '') + '</div>' +
+      '<div class="text-[10px] font-bold text-gray-400 flex flex-wrap gap-x-3 gap-y-1">' +
+        (e.duration_minutes ? '<span><i class="fa-regular fa-clock"></i> ' + e.duration_minutes + ' دقيقة</span>' : '') + status +
+      '</div>' +
+    '</div>' +
+    '<div class="flex flex-col gap-1.5">' + cta + '</div>' +
+  '</div>';
+}
+
+function draw(){
+  let list = ALL.slice();
+  if (FILTER === 'todo') list = list.filter(x => !x.res && !x.locked);
+  if (FILTER === 'done') list = list.filter(x => !!x.res);
+  if (FILTER === 'comp') list = list.filter(x => x.comp);
+  if (!list.length) {
+    app.innerHTML = '<div class="rise text-center py-16 space-y-3"><div class="text-4xl">🎉</div><p class="font-black text-gray-400 text-sm">مفيش امتحانات في القسم ده حاليًا.</p></div>';
+    return;
+  }
+  const comps = list.filter(x => x.comp);
+  const byCourse = {};
+  list.filter(x => !x.comp).forEach(x => {
+    const k = String(x.cid || 0);
+    if (!byCourse[k]) byCourse[k] = { name: x.courseName || 'عام', locked: x.lockedCourse, rows: [] };
+    byCourse[k].rows.push(x);
+  });
+  let i = 0, html = '';
+  if (comps.length) {
+    html += '<div class="space-y-2.5"><h3 class="font-black text-gray-950 text-sm flex items-center gap-2 px-1 pt-2"><span class="w-7 h-7 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center text-xs"><i class="fa-solid fa-trophy"></i></span>مسابقات المنصة <span class="text-[10px] font-bold text-gray-400">مفتوحة لكل الطلبة</span></h3>';
+    comps.forEach(x => { html += examCard(x, i++); });
+    html += '</div>';
+  }
+  Object.keys(byCourse).forEach(k => {
+    const g = byCourse[k];
+    html += '<div class="space-y-2.5"><h3 class="font-black text-gray-950 text-sm flex items-center gap-2 px-1 pt-2"><span class="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs"><i class="fa-solid fa-book-open"></i></span>' + esc(g.name) + (g.locked ? ' <span class="text-[10px] font-bold text-gray-400">🔒 غير مشترك</span>' : '') + '</h3>';
+    g.rows.forEach(x => { html += examCard(x, i++); });
+    html += '</div>';
+  });
+  app.innerHTML = html;
+}
+
 (async function(){
   try {
     const { data: { user } } = await sb.auth.getUser();
@@ -36,28 +144,30 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;',
 
     const subsRes = await sb.from('course_subscriptions').select('course_id, status').eq('student_id', user.id);
     const activeIds = [...new Set((subsRes.data || []).filter(s => s.status === 'active').map(s => Number(s.course_id)))];
-    if (!activeIds.length) {
-      app.innerHTML = '<div class="text-center py-20 space-y-3"><div class="text-4xl">📭</div><p class="font-black text-gray-500 text-sm">أنت مش مشترك في أي كورس لسه، فمفيش امتحانات هنا.</p></div>';
+
+    const examsRes = await sb.from('exams').select('id, title, duration_minutes, course_id, lecture_id, is_active').eq('is_active', true);
+    let exams = examsRes.data || [];
+    if (!exams.length) {
+      document.getElementById('stats').innerHTML = '';
+      app.innerHTML = '<div class="rise text-center py-20 space-y-3"><div class="text-4xl">📭</div><p class="font-black text-gray-500 text-sm">مفيش امتحانات منشورة حاليًا.</p></div>';
       return;
     }
 
-    const [coursesRes, examsRes, lecturesRes, resultsRes] = await Promise.all([
-      sb.from('courses').select('id, title').in('id', activeIds),
-      sb.from('exams').select('id, title, duration_minutes, course_id, lecture_id, is_active').in('course_id', activeIds),
-      sb.from('lectures').select('id, course_id').in('course_id', activeIds),
-      sb.from('student_results').select('exam_id, score, submission_date').eq('student_id', user.id)
+    const courseIds = [...new Set(exams.map(e => Number(e.course_id)).filter(Boolean))];
+    const [coursesRes, lecturesRes, resultsRes, cornerRes] = await Promise.all([
+      courseIds.length ? sb.from('courses').select('id, title').in('id', courseIds) : { data: [] },
+      sb.from('lectures').select('id, course_id'),
+      sb.from('student_results').select('exam_id, score, submission_date').eq('student_id', user.id),
+      sb.from('corner_pages').select('id, url').eq('kind', 'exam').eq('is_active', true)
     ]);
 
     const courseName = {}; (coursesRes.data || []).forEach(c => courseName[String(c.id)] = c.title);
     const lectureCourse = {}; (lecturesRes.data || []).forEach(l => lectureCourse[String(l.id)] = l.course_id);
-
-    let exams = (examsRes.data || []).slice();
-    const lectureIds = (lecturesRes.data || []).map(l => l.id);
-    if (lectureIds.length) {
-      const lex = await sb.from('exams').select('id, title, duration_minutes, course_id, lecture_id, is_active').in('lecture_id', lectureIds);
-      (lex.data || []).forEach(e => { if (!exams.some(x => x.id === e.id)) exams.push(e); });
-    }
-    exams = exams.filter(e => e.is_active !== false);
+    const cornerOf = {};
+    (cornerRes.data || []).forEach(p => {
+      const m = (p.url || '').match(/exam_id=([0-9a-fA-F-]{36})/);
+      if (m) cornerOf[m[1]] = p.id;
+    });
 
     const myResult = {};
     (resultsRes.data || []).forEach(r => {
@@ -65,55 +175,49 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;',
       if (!myResult[k] || new Date(r.submission_date) > new Date(myResult[k].submission_date)) myResult[k] = r;
     });
 
-    if (!exams.length) {
-      app.innerHTML = '<div class="text-center py-20 space-y-3"><div class="text-4xl">🎉</div><p class="font-black text-gray-500 text-sm">مفيش امتحانات متاحة في كورساتك حاليًا.</p></div>';
-      return;
-    }
-
-    // ترتيب: اللي لسه ما تتحلش الأول، وبعدين حسب الكورس
-    exams.sort((a, b) => {
-      const ad = myResult[String(a.id)] ? 1 : 0, bd = myResult[String(b.id)] ? 1 : 0;
-      if (ad !== bd) return ad - bd;
-      return String(a.title).localeCompare(String(b.title), 'ar');
+    ALL = exams.map(e => {
+      const comp = !e.course_id && !lectureCourse[String(e.lecture_id)];
+      const cid = comp ? null : (Number(e.course_id) || Number(lectureCourse[String(e.lecture_id)]) || null);
+      const locked = !comp && cid ? !activeIds.includes(cid) : false;
+      return { e: e, comp: comp, cid: cid, courseName: cid ? courseName[String(cid)] : null,
+               lockedCourse: locked, locked: locked,
+               res: myResult[String(e.id)] || null, cornerId: cornerOf[String(e.id)] || null };
     });
 
-    const groups = {};
-    exams.forEach(e => {
-      const cid = e.course_id || lectureCourse[String(e.lecture_id)] || 0;
-      const key = String(cid);
-      if (!groups[key]) groups[key] = { name: courseName[key] || 'عام', rows: [] };
-      groups[key].rows.push({ e: e, cid: cid });
+    // ترتيب: اللي لسه ما تتحلش الأول، المسابقات قدام
+    ALL.sort((a, b) => {
+      if (!!a.res !== !!b.res) return a.res ? 1 : -1;
+      if (a.comp !== b.comp) return a.comp ? -1 : 1;
+      return String(a.e.title).localeCompare(String(b.e.title), 'ar');
     });
 
-    let done = 0;
-    exams.forEach(e => { if (myResult[String(e.id)]) done++; });
+    // الترتيب لكل امتحان مُتحان (استعلام خفيف لكل واحد)
+    const taken = ALL.filter(x => x.res);
+    await Promise.all(taken.map(async x => {
+      try {
+        const r = await sb.rpc('my_exam_rank', { p_exam: x.e.id });
+        if (r.data && r.data.taken) { x.rank = r.data.rank; x.takers = r.data.takers; }
+      } catch (e) {}
+    }));
+    const openTakers = ALL.filter(x => !x.res && !x.locked);
+    await Promise.all(openTakers.map(async x => {
+      try {
+        const r = await sb.rpc('my_exam_rank', { p_exam: x.e.id });
+        if (r.data) x.takers = r.data.takers || 0;
+      } catch (e) {}
+    }));
 
-    let html = '<div class="bg-white border border-emerald-100 rounded-3xl p-4 flex items-center gap-3 shadow-sm">' +
-      '<div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-clipboard-list"></i></div>' +
-      '<div class="flex-1"><div class="font-black text-gray-950 text-sm">كل امتحانات كورساتك في مكان واحد</div>' +
-      '<div class="text-[11px] font-bold text-gray-400">أديت ' + done + ' من ' + exams.length + ' امتحان</div></div></div>';
+    const doneCount = ALL.filter(x => x.res).length;
+    const compCount = ALL.filter(x => x.comp).length;
+    document.getElementById('stats').innerHTML =
+      '<div class="rise bg-white/10 backdrop-blur rounded-2xl px-3 py-2.5 text-center"><div class="font-black text-lg text-white">' + ALL.length + '</div><div class="text-[9px] font-bold text-slate-400">امتحان متاح</div></div>' +
+      '<div class="rise bg-white/10 backdrop-blur rounded-2xl px-3 py-2.5 text-center" style="animation-delay:80ms"><div class="font-black text-lg text-emerald-400">' + doneCount + '</div><div class="text-[9px] font-bold text-slate-400">خلصته</div></div>' +
+      '<div class="rise bg-white/10 backdrop-blur rounded-2xl px-3 py-2.5 text-center" style="animation-delay:160ms"><div class="font-black text-lg text-violet-300">' + compCount + '</div><div class="text-[9px] font-bold text-slate-400">مسابقة</div></div>';
 
-    Object.keys(groups).forEach(key => {
-      const g = groups[key];
-      html += '<div class="space-y-2"><h2 class="font-black text-gray-950 text-sm flex items-center gap-2 px-1"><i class="fa-solid fa-book-open text-emerald-600 text-xs"></i>' + esc(g.name) + '</h2>';
-      g.rows.forEach(function (row) {
-        const e = row.e, r = myResult[String(e.id)];
-        const link = 'exam.html?exam_id=' + encodeURIComponent(e.id) + '&course_id=' + encodeURIComponent(row.cid);
-        html += '<div class="bg-white border border-gray-100 rounded-2xl p-4 flex items-center gap-3 shadow-sm">' +
-          '<div class="flex-1 min-w-0"><div class="font-black text-gray-950 text-xs leading-snug">' + esc(e.title) + '</div>' +
-          '<div class="text-[10px] font-bold text-gray-400 mt-1 flex flex-wrap gap-x-3">' +
-          (e.duration_minutes ? '<span><i class="fa-regular fa-clock"></i> ' + e.duration_minutes + ' دقيقة</span>' : '') +
-          (r ? '<span class="text-emerald-600"><i class="fa-solid fa-circle-check"></i> درجتك: ' + r.score + '%</span>' : '<span class="text-amber-600"><i class="fa-regular fa-circle"></i> لسه ما امتحنتش</span>') +
-          '</div></div>' +
-          (r
-            ? '<a href="review-exam.html?exam_id=' + encodeURIComponent(e.id) + '" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black px-3.5 py-2.5 rounded-xl whitespace-nowrap active:scale-95 transition-all">مراجعة</a>'
-            : '<a href="' + link + '" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black px-3.5 py-2.5 rounded-xl whitespace-nowrap active:scale-95 transition-all">ابدأ الامتحان</a>') +
-          '</div>';
-      });
-      html += '</div>';
-    });
-    app.innerHTML = html;
+    drawChips();
+    draw();
   } catch (e) {
+    console.error(e);
     app.innerHTML = '<div class="text-center text-red-500 font-bold text-sm py-20">حصل خطأ أثناء التحميل. جرّب تحديث الصفحة.</div>';
   }
 })();

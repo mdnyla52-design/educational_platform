@@ -33,10 +33,11 @@
           '<div class="text-[10px] font-bold text-violet-600">' + (x.kind === 'pdf' ? 'ملف PDF' : x.kind === 'link' ? 'رابط' : x.kind === 'exam' ? 'امتحان مسابقة' : 'صفحة تفاعلية') + '</div>' +
           '</a>';
       }
-      function section(title, icon, sub, list) {
+      function section(title, icon, sub, list, linkHref) {
         var sec = document.createElement('div');
         sec.className = 'space-y-3';
-        sec.innerHTML = '<div class="space-y-1"><h2 class="text-lg md:text-xl font-black text-gray-950 flex items-center gap-2"><i class="fa-solid ' + icon + ' text-violet-600 text-base"></i> ' + title + '</h2>' +
+        var more = linkHref ? '<a href="' + linkHref + '" class="text-[11px] font-black text-violet-600 bg-violet-50 border border-violet-200/70 px-3 py-1.5 rounded-full whitespace-nowrap active:scale-95 transition-all">عرض الكل ←</a>' : '';
+        sec.innerHTML = '<div class="space-y-1"><div class="flex items-center justify-between gap-2"><h2 class="text-lg md:text-xl font-black text-gray-950 flex items-center gap-2"><i class="fa-solid ' + icon + ' text-violet-600 text-base"></i> ' + title + '</h2>' + more + '</div>' +
           '<p class="text-xs text-gray-400 font-medium">' + sub + '</p></div>' +
           '<div class="flex gap-3 overflow-x-auto pb-2">' + list.map(card).join('') + '</div>';
         return sec;
@@ -44,7 +45,7 @@
       var challenges = items.filter(function (x) { return (x.category || 'challenge') === 'challenge'; });
       var notes = items.filter(function (x) { return x.category === 'notes'; });
       if (challenges.length) column.insertBefore(section('ركن التحديات والمسابقات', 'fa-bullseye', 'تحديات ومسابقات بينشرها مستر مجدي - بتفتح جوه المنصة', challenges), column.firstChild);
-      if (notes.length) column.insertBefore(section('ركن المذكرات', 'fa-book-open', 'مذكرات وملفات المنهج من مستر مجدي - حمّلها أو افتحها جوه المنصة', notes), column.firstChild);
+      if (notes.length) column.insertBefore(section('ركن المذكرات', 'fa-book-open', 'مذكرات وملفات المنهج من مستر مجدي - حمّلها أو افتحها جوه المنصة', notes, 'notes.html'), column.firstChild);
     } catch (e) { /* الركن إضافة اختيارية - أي خطأ ما يأثرش على اللوحة */ }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
