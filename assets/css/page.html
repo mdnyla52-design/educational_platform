@@ -109,9 +109,26 @@ window.addEventListener('message', async (ev) => {
 (async function(){
   const id = new URLSearchParams(location.search).get('id');
   if (!id) { app.innerHTML='<div class="err">رابط غير صالح.</div>'; return; }
-  const { data, error } = await sb.from('corner_pages').select('*').eq('id', id).eq('is_active', true).maybeSingle();
   try { const u = await sb.auth.getUser(); currentUser = u && u.data && u.data.user ? u.data.user : null; } catch (e) {}
+  let r = await sb.from('corner_pages').select('*').eq('id', id).eq('is_active', true).maybeSingle();
+  let preview = false;
+  if ((!r.data || r.error) && currentUser) {
+    // معاينة الأدمن للصفحات المخفية
+    try {
+      const a = await sb.rpc('is_admin');
+      if (a && a.data === true) {
+        const r2 = await sb.from('corner_pages').select('*').eq('id', id).maybeSingle();
+        if (r2.data) { r = r2; preview = !r2.data.is_active; }
+      }
+    } catch (e) {}
+  }
+  const data = r.data, error = r.error;
   if (error || !data) { app.innerHTML='<div class="err">الصفحة دي مش متاحة حاليًا.</div>'; document.getElementById('tt').textContent='غير متاح'; return; }
+  if (preview) {
+    const n = document.getElementById('note');
+    n.style.display = 'block';
+    n.textContent = '👁 معاينة للأدمن - الصفحة دي مخفية ومش ظاهرة للطلبة ولا للزائرين.';
+  }
   pageId = data.id;
   document.getElementById('tt').textContent = data.title;
   document.getElementById('em').textContent = data.emoji || '🎯';
