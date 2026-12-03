@@ -177,12 +177,13 @@ function draw(){
 
     ALL = exams.map(e => {
       const comp = !e.course_id && !lectureCourse[String(e.lecture_id)];
+      if (comp && !cornerOf[String(e.id)]) return null; // مسابقات مخفية (بدون عنصر ركن نشط) لا تظهر
       const cid = comp ? null : (Number(e.course_id) || Number(lectureCourse[String(e.lecture_id)]) || null);
       const locked = !comp && cid ? !activeIds.includes(cid) : false;
       return { e: e, comp: comp, cid: cid, courseName: cid ? courseName[String(cid)] : null,
                lockedCourse: locked, locked: locked,
                res: myResult[String(e.id)] || null, cornerId: cornerOf[String(e.id)] || null };
-    });
+    }).filter(Boolean);
 
     // ترتيب: اللي لسه ما تتحلش الأول، المسابقات قدام
     ALL.sort((a, b) => {
