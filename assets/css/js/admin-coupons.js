@@ -103,7 +103,7 @@
       return true;
     });
     var bfilters = '<div class="flex gap-2 flex-wrap items-center">' +
-      '<select id="bd-fstage" onchange="OffersAdmin.refilterBundles()" class="' + inp + ' !w-auto !py-2"><option value="">كل الصفوف</option>' + stages().map(function (st) { return '<option value="' + E(st) + '"' + (st === bfStage ? ' selected' : '') + '>' + E(st) + '</option>'; }).join('') + '</select>' +
+      '<select id="bd-fstage" onchange="OffersAdmin.refilterBundles()" class="' + inp + ' !w-auto !py-2"><option value="">كل الصفوف</option>' + ACADEMIC_STAGES.map(function (st) { return '<option value="' + E(st) + '"' + (st === bfStage ? ' selected' : '') + '>' + E(st) + '</option>'; }).join('') + '</select>' +
       '<select id="bd-fterm" onchange="OffersAdmin.refilterBundles()" class="' + inp + ' !w-auto !py-2"><option value="">كل الترمات</option>' + ACADEMIC_TERMS.map(function (t) { return '<option value="' + E(t) + '"' + (t === bfTerm ? ' selected' : '') + '>' + E(t) + '</option>'; }).join('') + '</select>' +
       '<span class="text-[10px] font-bold text-gray-400">' + filteredB.length + ' من ' + bundles.length + '</span></div>';
     var list = filteredB.length ? filteredB.map(function (b) {
