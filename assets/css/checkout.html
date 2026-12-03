@@ -740,6 +740,35 @@
             setTimeout(() => window.location.href = 'student-dashboard.html', 1500);
         }
 
+        // ضغط صور الإيصالات قبل الرفع لتوفير مساحة التخزين (نفس فكرة ضغط صور الأدمن)
+        async function compressReceiptImage(file, maxWidth = 1600, quality = 0.8) {
+            if (!file || !file.type.startsWith('image/')) return file;
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let width = img.width, height = img.height;
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width; canvas.height = height;
+                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                        canvas.toBlob((blob) => {
+                            if (!blob || blob.size >= file.size) return resolve(file); // لو الضغط مش هيفيد، ارفع الأصل
+                            resolve(new File([blob], file.name.replace(/\.[^/.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+                        }, 'image/jpeg', quality);
+                    };
+                    img.onerror = () => resolve(file);
+                    img.src = event.target.result;
+                };
+                reader.onerror = () => resolve(file);
+            });
+        }
+
         async function handleWalletSubscription(studentId, courseId, phone) {
             const typedCode = (document.getElementById('coupon_input').value || '').trim().toUpperCase();
             if (typedCode && (!appliedQuote || String(appliedQuote.code).toUpperCase() !== typedCode)) {
@@ -750,7 +779,8 @@
                 throw new Error('برجاء رفع لقطة شاشة لإيصال تحويل المبلغ أولاً.');
             }
 
-            const file = receiptFileInput.files[0];
+            const rawFile = receiptFileInput.files[0];
+            const file = await compressReceiptImage(rawFile);
             const fileExt = file.name.split('.').pop();
             const cleanFileName = `${studentId}_c${courseId || 'b' + getBundleIdFromUrl()}_${Date.now()}.${fileExt}`;
             const filePath = `receipts/${cleanFileName}`;
