@@ -30,7 +30,7 @@
         return '<a href="page.html?id=' + x.id + '" class="min-w-[150px] flex-1 bg-gradient-to-b from-white to-violet-50/60 border border-violet-200/70 rounded-3xl p-4 text-center space-y-2 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all">' +
           '<div class="text-3xl">' + esc(x.emoji || '🎯') + '</div>' +
           '<div class="font-black text-gray-950 text-xs leading-snug">' + esc(x.title) + '</div>' +
-          '<div class="text-[10px] font-bold text-violet-600">' + (x.kind === 'pdf' ? 'ملف PDF' : x.kind === 'link' ? 'رابط' : 'صفحة تفاعلية') + '</div>' +
+          '<div class="text-[10px] font-bold text-violet-600">' + (x.kind === 'pdf' ? 'ملف PDF' : x.kind === 'link' ? 'رابط' : x.kind === 'exam' ? 'امتحان مسابقة' : 'صفحة تفاعلية') + '</div>' +
           '</a>';
       }).join('');
       var sec = document.createElement('div');

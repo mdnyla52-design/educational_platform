@@ -115,6 +115,17 @@ window.addEventListener('message', async (ev) => {
   ext.textContent = data.kind === 'pdf' ? 'فتح / تحميل ↗' : 'فتح في المتصفح ↗';
   // صفحات HTML بتتعرض جوه المنصة بشكل كامل، والتخزين بيقدمها كنص خام - مفيش فايدة من زرار الفتح الخارجي ليها
   if (data.kind === 'html') ext.style.display = 'none';
+  if (data.kind === 'exam') {
+    ext.style.display = 'none';
+    document.getElementById('boardBtn').style.display = '';
+    app.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;gap:14px">' +
+      '<div style="font-size:52px">' + esc(data.emoji || '📝') + '</div>' +
+      '<div style="font-weight:900;font-size:18px;color:#0f172a">' + esc(data.title) + '</div>' +
+      '<div style="font-weight:700;font-size:12px;color:#64748b;line-height:2">امتحان مسابقة بتصحيح آلي على السيرفر.<br>محاولة واحدة بس، وأول نتيجة هي اللي بتدخل الترتيب.</div>' +
+      '<a class="btn" style="font-size:15px;padding:12px 34px" href="' + esc(data.url) + '">🚀 ابدأ الامتحان</a>' +
+      '<div style="font-weight:700;font-size:10px;color:#94a3b8">بعد ما تخلص هتقدر تشوف ترتيبك من زرار 🏆 النتائج فوق</div></div>';
+    return;
+  }
   const f = document.createElement('iframe');
   f.setAttribute('allowfullscreen','');
   if (data.kind === 'html') {

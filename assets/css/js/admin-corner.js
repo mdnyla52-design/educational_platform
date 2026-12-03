@@ -5,8 +5,8 @@
   var inp = 'w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30';
   var btn = 'px-3.5 py-2.5 rounded-xl text-xs font-black active:scale-95 transition-all ';
   var STAGES = ['الصف الأول الإعدادي', 'الصف الثاني الإعدادي', 'الصف الثالث الإعدادي', 'الصف الأول الثانوي', 'الصف الثاني الثانوي', 'الصف الثالث الثانوي'];
-  var KINDS = [['html', '📄 صفحة HTML مرفوعة'], ['pdf', '📕 ملف PDF'], ['link', '🔗 رابط خارجي']];
-  var kname = { html: 'صفحة', pdf: 'PDF', link: 'رابط' };
+  var KINDS = [['html', '📄 صفحة HTML مرفوعة'], ['pdf', '📕 ملف PDF'], ['link', '🔗 رابط خارجي'], ['exam', '📝 امتحان مسابقة (تصحيح آلي)']];
+  var kname = { html: 'صفحة', pdf: 'PDF', link: 'رابط', exam: 'امتحان' };
 
   function body() { return document.getElementById('corner-body'); }
   function err(e) { showNotification((e && e.message) || 'حصل خطأ', 'error'); }
@@ -54,6 +54,12 @@
       '<div class="mt-3" id="cn-file-box"><label class="text-[11px] font-bold text-gray-500">الملف (HTML أو PDF)</label><input id="cn-file" type="file" accept=".html,.htm,.pdf" class="' + inp + '" onchange="CornerAdmin.pickFile(this)">' +
       (b && b.kind !== 'link' ? '<p class="text-[10px] font-bold text-gray-400 mt-1">الملف الحالي محفوظ - ارفع ملف جديد فقط لو عاوز تغيره.</p>' : '') + '</div>' +
       '<div class="mt-3" id="cn-url-box" style="display:none"><label class="text-[11px] font-bold text-gray-500">الرابط</label><input id="cn-url" dir="ltr" class="' + inp + '" value="' + E(b && b.kind === 'link' ? b.url : '') + '" placeholder="https://..."></div>' +
+      '<div class="mt-3" id="cn-exam-box" style="display:none">' +
+      (b && b.kind === 'exam' ? '<p class="text-[10px] font-bold text-gray-400">أسئلة الامتحان محفوظة ومش بتتعدل من هنا - تقدر تعدل العنوان والمدة والصف والترم بس. لو عاوز أسئلة مختلفة امسح الامتحان ده واعمل واحد جديد.</p>' :
+      '<div class="mb-3"><label class="text-[11px] font-bold text-gray-500">مدة الامتحان (بالدقائق)</label><input id="cn-duration" type="number" min="1" class="' + inp + '" value="10"></div>' +
+      '<label class="text-[11px] font-bold text-gray-500">الأسئلة (لصق مرة واحدة)</label>' +
+      '<p class="text-[10px] font-semibold text-gray-400 leading-5 mb-1">السؤال في سطر يبدأ بـ "س:" أو رقم، وكل اختيار في سطر يبدأ بـ أ) ب) ج) د)، وحط * قبل الاختيار الصحيح أو اكتب سطر "الإجابة: ب". سؤال من غير اختيارات بيبقى مقالي. التصحيح بيتم على السيرفر والدرجة بتدخل ترتيب الركن لوحدها.</p>' +
+      '<textarea id="cn-qs" rows="8" class="' + inp + '" placeholder="س: ما هو الفاعل؟&#10;أ) جاء&#10;ب) *الطالب&#10;ج) الجملة"></textarea>') + '</div>' +
       '<div class="grid grid-cols-2 gap-3 mt-3">' +
       '<div><label class="text-[11px] font-bold text-gray-500">الترتيب (رقم صغير يظهر الأول)</label><input id="cn-order" type="number" class="' + inp + '" value="' + (b ? b.sort_order : items.length + 1) + '"></div>' +
       '<label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold mt-6"><input id="cn-active" type="checkbox" class="w-4 h-4 text-emerald-600" ' + (!b || b.is_active ? 'checked' : '') + '> ظاهر للطلاب</label></div>' +
@@ -101,6 +107,62 @@
     return pu.data.publicUrl;
   }
 
+  function parseQuestions(text) {
+    var lines = String(text || '').split(/\r?\n/), qs = [], cur = null, lastOpt = null;
+    var LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'];
+    function optLetter(s) {
+      var m = s.match(/^\s*[*]?\s*([أ-يA-Ea-e])\s*[\)\.\-\:]/);
+      if (!m) return null;
+      var ch = m[1], i = LETTERS.indexOf(ch);
+      if (i < 0) { i = 'abcde'.indexOf(ch.toLowerCase()); }
+      return i >= 0 && i < 8 ? i : null;
+    }
+    function push() { if (cur && cur.text) qs.push(cur); cur = null; lastOpt = null; }
+    lines.forEach(function (raw) {
+      var line = raw.replace(/\s+/g, ' ').trim();
+      if (!line) return;
+      var am = line.match(/^(الإجابة|الاجابة|الجواب)\s*[:\-]\s*[*]?\s*([أ-يA-Ea-e])/);
+      if (am && cur) {
+        var ai = LETTERS.indexOf(am[2]); if (ai < 0) ai = 'abcde'.indexOf(am[2].toLowerCase());
+        cur.opts.forEach(function (o, i) { o.ok = (i === ai); });
+        return;
+      }
+      var oi = optLetter(line);
+      var star = /^\s*\*/.test(line);
+      if (cur && (oi !== null || star)) {
+        var txt = line.replace(/^\s*\*+\s*/, '');
+        if (oi !== null) txt = txt.replace(/^[أ-يA-Ea-e]\s*[\)\.\-\:]\s*/, '');
+        txt = txt.replace(/\*+\s*$/, '').trim();
+        cur.opts.push({ text: txt, ok: star });
+        lastOpt = cur.opts[cur.opts.length - 1];
+        return;
+      }
+      var qm = line.match(/^(س\s*[:\-]|سؤال\s*[:\-]?|\d+\s*[\)\.\-\:])\s*(.*)$/);
+      push();
+      cur = { text: (qm ? qm[2] : line).trim(), opts: [] };
+    });
+    push();
+    return qs;
+  }
+
+  async function createExam(title, duration, qs) {
+    var er = await _supabase.from('exams').insert({ title: title, duration_minutes: duration || 10, course_id: null, lecture_id: null, is_active: true, exam_type: 'competition', created_at: new Date().toISOString() }).select().single();
+    if (er.error) throw er.error;
+    var eid = er.data.id;
+    try {
+      for (var i = 0; i < qs.length; i++) {
+        var q = qs[i];
+        var qr = await _supabase.from('questions').insert({ exam_id: eid, question_text: q.text, points: 1, question_type: q.opts.length ? 'mcq' : 'essay', created_at: new Date().toISOString() }).select().single();
+        if (qr.error) throw qr.error;
+        for (var j = 0; j < q.opts.length; j++) {
+          var or = await _supabase.from('options').insert({ question_id: qr.data.id, option_text: q.opts[j].text, is_correct: !!q.opts[j].ok });
+          if (or.error) throw or.error;
+        }
+      }
+    } catch (e) { await _supabase.from('exams').delete().eq('id', eid); throw e; }
+    return eid;
+  }
+
   window.CornerAdmin = {
     refilter: function () {
       fStage = document.getElementById('cn-fstage').value;
@@ -109,8 +171,9 @@
     },
     kindUI: function () {
       var k = document.getElementById('cn-kind').value;
-      document.getElementById('cn-file-box').style.display = k === 'link' ? 'none' : '';
+      document.getElementById('cn-file-box').style.display = (k === 'html' || k === 'pdf') ? '' : 'none';
       document.getElementById('cn-url-box').style.display = k === 'link' ? '' : 'none';
+      document.getElementById('cn-exam-box').style.display = k === 'exam' ? '' : 'none';
     },
     pickFile: function (el) { pickedFile = el.files && el.files[0] ? el.files[0] : null; },
     edit: function (id) { editId = id; pickedFile = null; draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
@@ -122,11 +185,24 @@
         var url = kind === 'link' ? document.getElementById('cn-url').value.trim() : null;
         if (kind === 'link' && !/^https?:\/\//i.test(url)) throw new Error('اكتب رابط صحيح يبدأ بـ https');
         var b = items.find(function (x) { return x.id === editId; });
-        if (kind !== 'link') {
+        var stageVal = document.getElementById('cn-stage').value || null;
+        var examQs = null, examDur = 10;
+        if (kind === 'exam' && !b) {
+          examDur = parseInt(document.getElementById('cn-duration').value) || 10;
+          examQs = parseQuestions(document.getElementById('cn-qs').value);
+          if (!examQs.length) throw new Error('الصق سؤال واحد على الأقل');
+          var noCorrect = examQs.filter(function (q) { return q.opts.length && !q.opts.some(function (o) { return o.ok; }); });
+          if (noCorrect.length) throw new Error('في ' + noCorrect.length + ' سؤال اختيارات من غير إجابة صحيحة متعلّم عليها - حط * قبل الاختيار الصحيح');
+        }
+        if (kind === 'link') {
+          url = document.getElementById('cn-url').value.trim();
+          if (!/^https?:\/\//i.test(url)) throw new Error('اكتب رابط صحيح يبدأ بـ https');
+        } else if (kind !== 'exam') {
           url = await uploadIfNeeded(b ? b.url : null);
           if (!url) throw new Error('اختار الملف الأول');
+        } else {
+          url = b ? b.url : 'exam:pending';
         }
-        var stageVal = document.getElementById('cn-stage').value || null;
         var row = {
           title: title,
           emoji: document.getElementById('cn-emoji').value.trim() || '🎯',
@@ -139,6 +215,21 @@
         };
         var r = editId ? await _supabase.from('corner_pages').update(row).eq('id', editId) : await _supabase.from('corner_pages').insert(row);
         if (r.error) throw r.error;
+        if (kind === 'exam' && !b) {
+          var pageId = editId || (r.data && r.data[0] && r.data[0].id);
+          if (!pageId) {
+            var pr = await _supabase.from('corner_pages').select('id').eq('title', title).order('id', { ascending: false }).limit(1);
+            pageId = pr.data && pr.data[0] && pr.data[0].id;
+          }
+          try {
+            var eid = await createExam(title, examDur, examQs);
+            var ur = await _supabase.from('corner_pages').update({ url: 'exam.html?exam_id=' + eid + '&corner=' + pageId }).eq('id', pageId);
+            if (ur.error) throw ur.error;
+          } catch (e2) {
+            await _supabase.from('corner_pages').delete().eq('id', pageId);
+            throw e2;
+          }
+        }
         showNotification(editId ? 'تم حفظ التعديلات' : 'اتضافت للركن 🎯', 'success');
         editId = null; pickedFile = null;
         await reload();

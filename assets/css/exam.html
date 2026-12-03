@@ -280,6 +280,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         const course_id = urlParams.get('course_id');
         const exam_id_param = urlParams.get('exam_id');
+        const corner_page_param = urlParams.get('corner');
         const timerStorageKey = `exam_timer_${course_id || exam_id_param}`;
 
         window.onload = async function() {
@@ -415,8 +416,9 @@
                 const { data: adminRowEx } = await supabaseClient.from('admins').select('id').eq('id', currentStudentId).maybeSingle();
                 isAdminPreview = !!adminRowEx;
 
-                // بوابة الاشتراك: الامتحان متاح فقط للمشتركين في الكورس
-                const { data: activeSubscription } = isAdminPreview ? { data: { id: 'admin' } } : await supabaseClient
+                // بوابة الاشتراك: امتحان الكورس للمشتركين فقط - امتحان المسابقة (بدون كورس) مفتوح لأي طالب مسجل
+                const isCompetitionExam = !examData.course_id;
+                const { data: activeSubscription } = (isAdminPreview || isCompetitionExam) ? { data: { id: isAdminPreview ? 'admin' : 'competition' } } : await supabaseClient
                     .from('course_subscriptions')
                     .select('id')
                     .eq('student_id', currentStudentId)
@@ -812,9 +814,18 @@
                 const pendingEssays = submitResult?.pending_essays ?? 0;
                 const pendingNote = pendingEssays > 0 ? `\nملحوظة: ${pendingEssays} سؤال مقالي بانتظار التصحيح اليدوي من المدرس وستتحدث درجتك بعده.` : '';
 
-                showCustomModal('success', 'تم حفظ الإجابات بنجاح', `تم إنهاء الامتحان ورصد النتائج!\nالأسئلة الصحيحة: ${correctCount} من ${totalQuestions}\nالنتيجة الإجمالية الكلية: ${finalScore}%${pendingNote}`, [
-                    { text: 'عرض المراجعة والدرجة', callback: () => window.location.href = `review-exam.html?exam_id=${examId}`, primary: true }
-                ]);
+                // امتحان مسابقة جاي من ركن التحديات: سجّل النتيجة في ترتيب الركن
+                let cornerBtn = null;
+                if (corner_page_param) {
+                    try {
+                        await supabaseClient.rpc('corner_submit', { p_page: Number(corner_page_param), p_score: finalScore, p_correct: correctCount, p_attempted: totalQuestions });
+                        cornerBtn = { text: '🏆 شوف ترتيبك', callback: () => window.location.href = `page.html?id=${corner_page_param}` };
+                    } catch (e) { console.warn('corner_submit failed', e); }
+                }
+                const doneButtons = [{ text: 'عرض المراجعة والدرجة', callback: () => window.location.href = `review-exam.html?exam_id=${examId}`, primary: !cornerBtn }];
+                if (cornerBtn) { cornerBtn.primary = true; doneButtons.unshift(cornerBtn); }
+
+                showCustomModal('success', 'تم حفظ الإجابات بنجاح', `تم إنهاء الامتحان ورصد النتائج!\nالأسئلة الصحيحة: ${correctCount} من ${totalQuestions}\nالنتيجة الإجمالية الكلية: ${finalScore}%${pendingNote}`, doneButtons);
 
             } catch (error) {
                 console.error("Database Write Error:", error);
