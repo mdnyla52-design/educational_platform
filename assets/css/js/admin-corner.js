@@ -128,11 +128,11 @@
         return;
       }
       var oi = optLetter(line);
-      var star = /^\s*\*/.test(line);
-      if (cur && (oi !== null || star)) {
-        var txt = line.replace(/^\s*\*+\s*/, '');
-        if (oi !== null) txt = txt.replace(/^[أ-يA-Ea-e]\s*[\)\.\-\:]\s*/, '');
-        txt = txt.replace(/\*+\s*$/, '').trim();
+      if (cur && (oi !== null || /^\s*\*/.test(line))) {
+        var txt = line;
+        if (oi !== null) txt = txt.replace(/^\s*[*]?\s*[أ-يA-Ea-e]\s*[\)\.\-\:]\s*/, '');
+        var star = /^\s*\*/.test(txt) || /^\s*\*/.test(line);
+        txt = txt.replace(/^\s*\*+\s*/, '').replace(/\*+\s*$/, '').trim();
         cur.opts.push({ text: txt, ok: star });
         lastOpt = cur.opts[cur.opts.length - 1];
         return;
