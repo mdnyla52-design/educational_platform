@@ -336,6 +336,7 @@
 
         function showCustomModal(type, title, message, buttons = []) {
             const modal = document.getElementById('custom-modal');
+            clearTimeout(modal._hideT);
             const innerBox = modal.querySelector('div');
             const iconContainer = document.getElementById('modal-icon-container');
             const titleElem = document.getElementById('modal-title');
@@ -392,7 +393,8 @@
             modal.classList.remove('opacity-100');
             innerBox.classList.remove('scale-100');
             innerBox.classList.add('scale-95');
-            setTimeout(() => modal.classList.add('hidden'), 200);
+            clearTimeout(modal._hideT);
+            modal._hideT = setTimeout(() => modal.classList.add('hidden'), 200);
         }
 
         async function fetchQuestionsData() {
@@ -412,12 +414,14 @@
                 examId = examData.id;
                 document.getElementById('course-title-header').innerText = examData.title;
 
-                // الأدمن: يفتح أي امتحان للمعاينة بدون اشتراك وبدون حفظ نتيجة
+                // امتحان المسابقة (بدون كورس) مفتوح لأي مستخدم مسجل - حتى الأدمن يقدر يجربه كطالب
+                const isCompetitionExam = !examData.course_id;
+
+                // الأدمن: يفتح امتحانات الكورسات للمعاينة بدون اشتراك وبدون حفظ نتيجة (امتحانات المسابقات يدخلها كطالب عادي)
                 const { data: adminRowEx } = await supabaseClient.from('admins').select('id').eq('id', currentStudentId).maybeSingle();
-                isAdminPreview = !!adminRowEx;
+                isAdminPreview = !!adminRowEx && !isCompetitionExam;
 
                 // بوابة الاشتراك: امتحان الكورس للمشتركين فقط - امتحان المسابقة (بدون كورس) مفتوح لأي طالب مسجل
-                const isCompetitionExam = !examData.course_id;
                 const { data: activeSubscription } = (isAdminPreview || isCompetitionExam) ? { data: { id: isAdminPreview ? 'admin' : 'competition' } } : await supabaseClient
                     .from('course_subscriptions')
                     .select('id')
