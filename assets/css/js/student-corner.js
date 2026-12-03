@@ -26,19 +26,25 @@
       var q = await supabaseClient.from('corner_pages').select('*').eq('is_active', true).order('sort_order').order('created_at', { ascending: false });
       var items = (q.data || []).filter(function (x) { return !x.stage || !myStage || x.stage === myStage; });
       if (!items.length) return;
-      var cards = items.map(function (x) {
+      function card(x) {
         return '<a href="page.html?id=' + x.id + '" class="min-w-[150px] flex-1 bg-gradient-to-b from-white to-violet-50/60 border border-violet-200/70 rounded-3xl p-4 text-center space-y-2 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all">' +
           '<div class="text-3xl">' + esc(x.emoji || '🎯') + '</div>' +
           '<div class="font-black text-gray-950 text-xs leading-snug">' + esc(x.title) + '</div>' +
           '<div class="text-[10px] font-bold text-violet-600">' + (x.kind === 'pdf' ? 'ملف PDF' : x.kind === 'link' ? 'رابط' : x.kind === 'exam' ? 'امتحان مسابقة' : 'صفحة تفاعلية') + '</div>' +
           '</a>';
-      }).join('');
-      var sec = document.createElement('div');
-      sec.className = 'space-y-3';
-      sec.innerHTML = '<div class="space-y-1"><h2 class="text-lg md:text-xl font-black text-gray-950 flex items-center gap-2"><i class="fa-solid fa-bullseye text-violet-600 text-base"></i> ركن التحديات والمسابقات</h2>' +
-        '<p class="text-xs text-gray-400 font-medium">تحديات وصفحات وملفات بينشرها مستر مجدي - بتفتح جوه المنصة</p></div>' +
-        '<div class="flex gap-3 overflow-x-auto pb-2">' + cards + '</div>';
-      column.insertBefore(sec, column.firstChild);
+      }
+      function section(title, icon, sub, list) {
+        var sec = document.createElement('div');
+        sec.className = 'space-y-3';
+        sec.innerHTML = '<div class="space-y-1"><h2 class="text-lg md:text-xl font-black text-gray-950 flex items-center gap-2"><i class="fa-solid ' + icon + ' text-violet-600 text-base"></i> ' + title + '</h2>' +
+          '<p class="text-xs text-gray-400 font-medium">' + sub + '</p></div>' +
+          '<div class="flex gap-3 overflow-x-auto pb-2">' + list.map(card).join('') + '</div>';
+        return sec;
+      }
+      var challenges = items.filter(function (x) { return (x.category || 'challenge') === 'challenge'; });
+      var notes = items.filter(function (x) { return x.category === 'notes'; });
+      if (challenges.length) column.insertBefore(section('ركن التحديات والمسابقات', 'fa-bullseye', 'تحديات ومسابقات بينشرها مستر مجدي - بتفتح جوه المنصة', challenges), column.firstChild);
+      if (notes.length) column.insertBefore(section('ركن المذكرات', 'fa-book-open', 'مذكرات وملفات المنهج من مستر مجدي - حمّلها أو افتحها جوه المنصة', notes), column.firstChild);
     } catch (e) { /* الركن إضافة اختيارية - أي خطأ ما يأثرش على اللوحة */ }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();

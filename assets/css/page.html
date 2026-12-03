@@ -35,7 +35,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
 </style></head>
 <body>
 <header>
-  <button class="btn ghost" onclick="history.length>1?history.back():location.href='student-dashboard.html'">→ رجوع</button>
+  <button class="btn ghost" onclick="history.length>1?history.back():location.href='corner.html'">→ رجوع</button>
   <span class="em" id="em">🎯</span>
   <span class="tt" id="tt">جاري التحميل...</span>
   <button class="btn gold" id="boardBtn" style="display:none" onclick="toggleBoard()">🏆 النتائج</button>
@@ -52,7 +52,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
 <script>
 const sb = window.supabase.createClient('https://qevjftfnxcelrlsunagq.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884');
 const app = document.getElementById('app');
-let frame = null, pageId = null;
+let frame = null, pageId = null, currentUser = null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(msg){
   const t = document.getElementById('toast');
@@ -64,6 +64,10 @@ async function loadBoard(){
   const box = document.getElementById('boardList');
   if (!document.getElementById('board').classList.contains('open')) return;
   box.innerHTML = '<div class="err" style="color:#94a3b8;padding:40px 10px">جاري التحميل...</div>';
+  if (!currentUser) {
+    box.innerHTML = '<div style="text-align:center;padding:40px 16px"><div style="font-weight:800;color:#64748b;font-size:12px;line-height:2;margin-bottom:12px">الترتيب للطلاب المسجلين بس.<br>سجل دخولك عشان تشوف ترتيبك وتنافس زمايلك.</div><a class="btn" href="login.html">تسجيل الدخول</a></div>';
+    return;
+  }
   try {
     const { data, error } = await sb.rpc('corner_leaderboard', { p_page: pageId });
     if (error) throw error;
@@ -91,6 +95,7 @@ window.addEventListener('message', async (ev) => {
     if (!frame || ev.source !== frame.contentWindow) return;
     const d = ev.data;
     if (!d || d.type !== 'corner-result') return;
+    if (!currentUser) { toast('سجل دخولك عشان تتسجل نتيجتك في الترتيب 🏆'); return; }
     const score = Math.floor(Number(d.score)), correct = Math.floor(Number(d.correct)), attempted = Math.floor(Number(d.attempted));
     if (!isFinite(score) || !isFinite(correct) || !isFinite(attempted)) return;
     if (score < 0 || correct < 0 || attempted < 0 || score > 100000 || correct > 100000 || attempted > 100000) return;
@@ -105,6 +110,7 @@ window.addEventListener('message', async (ev) => {
   const id = new URLSearchParams(location.search).get('id');
   if (!id) { app.innerHTML='<div class="err">رابط غير صالح.</div>'; return; }
   const { data, error } = await sb.from('corner_pages').select('*').eq('id', id).eq('is_active', true).maybeSingle();
+  try { const u = await sb.auth.getUser(); currentUser = u && u.data && u.data.user ? u.data.user : null; } catch (e) {}
   if (error || !data) { app.innerHTML='<div class="err">الصفحة دي مش متاحة حاليًا.</div>'; document.getElementById('tt').textContent='غير متاح'; return; }
   pageId = data.id;
   document.getElementById('tt').textContent = data.title;
@@ -122,8 +128,11 @@ window.addEventListener('message', async (ev) => {
       '<div style="font-size:52px">' + esc(data.emoji || '📝') + '</div>' +
       '<div style="font-weight:900;font-size:18px;color:#0f172a">' + esc(data.title) + '</div>' +
       '<div style="font-weight:700;font-size:12px;color:#64748b;line-height:2">امتحان مسابقة بتصحيح آلي على السيرفر.<br>محاولة واحدة بس، وأول نتيجة هي اللي بتدخل الترتيب.</div>' +
-      '<a class="btn" style="font-size:15px;padding:12px 34px" href="' + esc(data.url) + '">🚀 ابدأ الامتحان</a>' +
-      '<div style="font-weight:700;font-size:10px;color:#94a3b8">بعد ما تخلص هتقدر تشوف ترتيبك من زرار 🏆 النتائج فوق</div></div>';
+      (currentUser
+        ? '<a class="btn" style="font-size:15px;padding:12px 34px" href="' + esc(data.url) + '">🚀 ابدأ الامتحان</a>' +
+          '<div style="font-weight:700;font-size:10px;color:#94a3b8">بعد ما تخلص هتقدر تشوف ترتيبك من زرار 🏆 النتائج فوق</div>'
+        : '<a class="btn" style="font-size:15px;padding:12px 34px" href="login.html">🔑 سجل دخولك عشان تمتحن</a>' +
+          '<div style="font-weight:700;font-size:10px;color:#94a3b8">الامتحان والترتيب للطلاب المسجلين - الحساب مجاني</div>') + '</div>';
     return;
   }
   const f = document.createElement('iframe');

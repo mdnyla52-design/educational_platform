@@ -6,7 +6,11 @@
   var btn = 'px-3.5 py-2.5 rounded-xl text-xs font-black active:scale-95 transition-all ';
   var STAGES = ['الصف الأول الإعدادي', 'الصف الثاني الإعدادي', 'الصف الثالث الإعدادي', 'الصف الأول الثانوي', 'الصف الثاني الثانوي', 'الصف الثالث الثانوي'];
   var KINDS = [['html', '📄 صفحة HTML مرفوعة'], ['pdf', '📕 ملف PDF'], ['link', '🔗 رابط خارجي'], ['exam', '📝 امتحان مسابقة (تصحيح آلي)']];
+  var NOTE_KINDS = [['pdf', '📕 ملف PDF'], ['link', '🔗 رابط خارجي'], ['html', '📄 صفحة HTML مرفوعة']];
+  var CATS = [['challenge', '🎯 ركن التحديات والمسابقات'], ['notes', '📚 ركن المذكرات']];
   var kname = { html: 'صفحة', pdf: 'PDF', link: 'رابط', exam: 'امتحان' };
+  var cname = { challenge: 'تحديات', notes: 'مذكرات' };
+  var fCat = '';
 
   function body() { return document.getElementById('corner-body'); }
   function err(e) { showNotification((e && e.message) || 'حصل خطأ', 'error'); }
@@ -14,8 +18,8 @@
   window.loadCornerPanel = async function () {
     var p = document.getElementById('panel-corner'); if (!p) return;
     if (!document.getElementById('corner-body')) {
-      p.innerHTML = '<div class="border-b border-gray-100 pb-4"><h2 class="text-lg sm:text-xl font-black text-slate-800 flex items-center gap-2">🎯 ركن التحديات والصفحات</h2>' +
-        '<p class="text-xs text-gray-500 font-semibold mt-1">صفحات HTML وملفات PDF وروابط بتظهر للطالب في لوحته وبتفتح جوه المنصة.</p></div>' +
+      p.innerHTML = '<div class="border-b border-gray-100 pb-4"><h2 class="text-lg sm:text-xl font-black text-slate-800 flex items-center gap-2">🎯📚 ركن التحديات والمذكرات</h2>' +
+        '<p class="text-xs text-gray-500 font-semibold mt-1">مذكرات (PDF أو روابط) وتحديات ومسابقات بتظهر للطالب في لوحته وللزائر في صفحة الركن العامة.</p></div>' +
         '<div id="corner-body" class="space-y-4"></div>';
     }
     await reload();
@@ -37,8 +41,12 @@
   function termOpts(v, withAll) {
     return (withAll ? '<option value="">كل الترمات</option>' : '<option value="">بدون تحديد</option>') + ACADEMIC_TERMS.map(function (t) { return '<option value="' + E(t) + '"' + (v === t ? ' selected' : '') + '>' + E(t) + '</option>'; }).join('');
   }
-  function kindOpts(v) {
-    return KINDS.map(function (k) { return '<option value="' + k[0] + '"' + (v === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('');
+  function kindOpts(v, cat) {
+    var ks = cat === 'notes' ? NOTE_KINDS : KINDS;
+    return ks.map(function (k) { return '<option value="' + k[0] + '"' + (v === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('');
+  }
+  function catOpts(v) {
+    return CATS.map(function (c) { return '<option value="' + c[0] + '"' + (v === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('');
   }
 
   function draw() {
@@ -46,9 +54,10 @@
     var form =
       '<div class="bg-gray-50/70 border border-gray-100 rounded-2xl p-4"><h3 class="text-sm font-black text-slate-800 mb-3">' + (b ? '✏️ تعديل: ' + E(b.title) : '➕ صفحة جديدة في الركن') + '</h3>' +
       '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
-      '<div><label class="text-[11px] font-bold text-gray-500">العنوان</label><input id="cn-title" class="' + inp + '" value="' + E(b ? b.title : '') + '" placeholder="مثال: تحدي الـ 50 في النحو"></div>' +
+      '<div><label class="text-[11px] font-bold text-gray-500">الركن</label><select id="cn-cat" class="' + inp + '" onchange="CornerAdmin.catUI()">' + catOpts(b ? (b.category || 'challenge') : 'challenge') + '</select></div>' +
+      '<div><label class="text-[11px] font-bold text-gray-500">العنوان</label><input id="cn-title" class="' + inp + '" value="' + E(b ? b.title : '') + '" placeholder="مثال: تحدي الـ 50 في النحو أو مذكرة الجمع"></div>' +
       '<div><label class="text-[11px] font-bold text-gray-500">أيقونة (إيموجي)</label><input id="cn-emoji" class="' + inp + '" value="' + E(b ? (b.emoji || '') : '🎯') + '"></div>' +
-      '<div><label class="text-[11px] font-bold text-gray-500">النوع</label><select id="cn-kind" class="' + inp + '" onchange="CornerAdmin.kindUI()">' + kindOpts(b ? b.kind : 'html') + '</select></div>' +
+      '<div><label class="text-[11px] font-bold text-gray-500">النوع</label><select id="cn-kind" class="' + inp + '" onchange="CornerAdmin.kindUI()">' + kindOpts(b ? b.kind : 'html', b ? (b.category || 'challenge') : 'challenge') + '</select></div>' +
       '<div><label class="text-[11px] font-bold text-gray-500">الصف (اختياري)</label><select id="cn-stage" class="' + inp + '">' + stageOpts(b ? b.stage : '') + '</select></div>' +
       '<div><label class="text-[11px] font-bold text-gray-500">الترم (اختياري - تالته ثانوي بدون ترم)</label><select id="cn-term" class="' + inp + '">' + termOpts(b ? b.term : '') + '</select></div></div>' +
       '<div class="mt-3" id="cn-file-box"><label class="text-[11px] font-bold text-gray-500">الملف (HTML أو PDF)</label><input id="cn-file" type="file" accept=".html,.htm,.pdf" class="' + inp + '" onchange="CornerAdmin.pickFile(this)">' +
@@ -69,11 +78,13 @@
       '</div></div>';
 
     var filtered = items.filter(function (x) {
+      if (fCat && (x.category || 'challenge') !== fCat) return false;
       if (fStage && x.stage !== fStage) return false;
       if (fTerm && !isNoTermStage(x.stage) && x.term !== fTerm) return false;
       return true;
     });
     var filters = '<div class="flex gap-2 flex-wrap items-center">' +
+      '<select id="cn-fcat" onchange="CornerAdmin.refilter()" class="' + inp + ' !w-auto !py-2"><option value="">كل الأركان</option>' + catOpts(fCat) + '</select>' +
       '<select id="cn-fstage" onchange="CornerAdmin.refilter()" class="' + inp + ' !w-auto !py-2">' + stageOpts(fStage) + '</select>' +
       '<select id="cn-fterm" onchange="CornerAdmin.refilter()" class="' + inp + ' !w-auto !py-2">' + termOpts(fTerm, true) + '</select>' +
       '<span class="text-[10px] font-bold text-gray-400">' + filtered.length + ' من ' + items.length + '</span></div>';
@@ -82,9 +93,9 @@
       return '<div class="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl p-3.5 flex-wrap">' +
         '<span class="text-2xl">' + E(x.emoji || '🎯') + '</span>' +
         '<div class="flex-1 min-w-0"><div class="font-black text-slate-900 text-xs truncate">' + E(x.title) + '</div>' +
-        '<div class="text-[10px] text-gray-400 font-bold flex flex-wrap gap-x-2 mt-0.5"><span>' + (kname[x.kind] || x.kind) + '</span>' + (x.stage ? '<span>' + E(x.stage) + '</span>' : '<span>كل الصفوف</span>') + (x.term ? '<span>' + E(x.term) + '</span>' : '') + '<span>ترتيب: ' + x.sort_order + '</span></div></div>' +
+        '<div class="text-[10px] text-gray-400 font-bold flex flex-wrap gap-x-2 mt-0.5"><span class="text-violet-500">' + (cname[x.category || 'challenge'] || '') + '</span><span>' + (kname[x.kind] || x.kind) + '</span>' + (x.stage ? '<span>' + E(x.stage) + '</span>' : '<span>كل الصفوف</span>') + (x.term ? '<span>' + E(x.term) + '</span>' : '') + '<span>ترتيب: ' + x.sort_order + '</span></div></div>' +
         '<a href="page.html?id=' + x.id + '" target="_blank" class="' + btn + 'bg-blue-50 text-blue-600 border border-blue-200">معاينة</a>' +
-        '<button onclick="CornerAdmin.results(' + x.id + ')" class="' + btn + 'bg-violet-50 text-violet-700 border border-violet-200">🏆 النتائج</button>' +
+        ((x.category || 'challenge') === 'challenge' ? '<button onclick="CornerAdmin.results(' + x.id + ')" class="' + btn + 'bg-violet-50 text-violet-700 border border-violet-200">🏆 النتائج</button>' : '') +
         '<button onclick="CornerAdmin.edit(' + x.id + ')" class="' + btn + 'bg-amber-50 text-amber-700 border border-amber-200">تعديل</button>' +
         '<button onclick="CornerAdmin.toggle(' + x.id + ',' + (!x.is_active) + ')" class="' + btn + (x.is_active ? 'bg-gray-100 text-gray-600' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') + '">' + (x.is_active ? 'إخفاء' : 'إظهار') + '</button>' +
         '<button onclick="CornerAdmin.del(' + x.id + ')" class="' + btn + 'bg-red-50 text-red-600 border border-red-200">حذف</button>' +
@@ -165,9 +176,19 @@
 
   window.CornerAdmin = {
     refilter: function () {
+      fCat = document.getElementById('cn-fcat').value;
       fStage = document.getElementById('cn-fstage').value;
       fTerm = document.getElementById('cn-fterm').value;
       draw();
+    },
+    catUI: function () {
+      var cat = document.getElementById('cn-cat').value;
+      var ks = document.getElementById('cn-kind');
+      var cur = ks.value;
+      ks.innerHTML = kindOpts(cur, cat);
+      if (ks.value !== cur) ks.value = ks.options[0].value;
+      document.getElementById('cn-emoji').value = cat === 'notes' ? '📚' : '🎯';
+      CornerAdmin.kindUI();
     },
     kindUI: function () {
       var k = document.getElementById('cn-kind').value;
@@ -181,6 +202,8 @@
     save: async function () {
       try {
         var kind = document.getElementById('cn-kind').value;
+        var cat = document.getElementById('cn-cat').value || 'challenge';
+        if (cat === 'notes' && kind === 'exam') throw new Error('ركن المذكرات مفيهوش امتحانات - اختار PDF أو رابط');
         var title = document.getElementById('cn-title').value.trim(); if (!title) throw new Error('اكتب العنوان');
         var url = kind === 'link' ? document.getElementById('cn-url').value.trim() : null;
         if (kind === 'link' && !/^https?:\/\//i.test(url)) throw new Error('اكتب رابط صحيح يبدأ بـ https');
@@ -205,8 +228,9 @@
         }
         var row = {
           title: title,
-          emoji: document.getElementById('cn-emoji').value.trim() || '🎯',
+          emoji: document.getElementById('cn-emoji').value.trim() || (cat === 'notes' ? '📚' : '🎯'),
           kind: kind,
+          category: cat,
           url: url,
           stage: stageVal,
           term: (stageVal && !isNoTermStage(stageVal)) ? (document.getElementById('cn-term').value || null) : null,
