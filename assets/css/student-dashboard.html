@@ -661,7 +661,8 @@
                 // إعدادات الملف الشخصي والترحيب
                 if (profile && !profileResponse.error) {
                     const arabicStage = formatStage(profile.stage);
-                    profileNameEl.textContent = `مرحباً بك يا بطل، ${profile.full_name}!`;
+                    const displayName = (profile.full_name || '').trim();
+                    profileNameEl.textContent = displayName ? `مرحباً بك يا بطل، ${displayName}!` : 'مرحباً بك يا بطل!';
                     profileStageEl.textContent = `الصف الدراسي: ${arabicStage}`;
                     if (topBarStageEl) topBarStageEl.innerHTML = `<i class="fa-solid fa-graduation-cap ml-1"></i> ${arabicStage}`;
                 } else {
