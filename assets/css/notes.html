@@ -58,7 +58,7 @@ const loginHint = document.getElementById('loginHint');
 const STAGES = ['الصف الأول الإعدادي','الصف الثاني الإعدادي','الصف الثالث الإعدادي','الصف الأول الثانوي','الصف الثاني الثانوي','الصف الثالث الثانوي'];
 const TERMS = ['الترم الأول','الترم الثاني'];
 const NO_TERM = 'الصف الثالث الثانوي';
-const KIND = { file: '📄 ملف', link: '🔗 رابط', video: '🎬 فيديو', exam: '📝 امتحان' };
+const KIND = { pdf: '📄 ملف PDF', link: '🔗 رابط', html: '🧩 صفحة تفاعلية', exam: '📝 امتحان مسابقة' };
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let PAGES = [], STAGE = 'all', TERM = 'all';
 
