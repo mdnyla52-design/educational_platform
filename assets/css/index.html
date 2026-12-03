@@ -618,7 +618,7 @@
             initStatsCounters();
 
             // فحص حالة اللايف تلقائياً كل 15 ثانية لتحديث الزر فوراً للطلاب
-            setInterval(checkLiveStatus, 15000);
+            setInterval(checkLiveStatus, 60000);
         });
 
         /* --- تبديل الوضع الليلي/النهاري مع حفظ التفضيل --- */
@@ -671,6 +671,7 @@
 
         /* --- دالة فحص حالة البث المباشر للزر والتوهج (تعمل فقط إذا كان المستخدم مسجلاً) --- */
         async function checkLiveStatus() {
+            if (document.hidden) return; // لا نحمّل السيرفر والتبويب في الخلفية
             try {
                 const desktopContainer = document.getElementById('live-btn-desktop-container');
                 const mobileContainer = document.getElementById('live-btn-mobile-container');
