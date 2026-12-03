@@ -634,6 +634,12 @@ class="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-
 <div class="flex justify-between items-center border-b border-gray-50 pb-3">
 <h3 class="font-black text-slate-950 text-xs sm:text-sm flex items-center gap-1.5"><i class="fa-solid fa-list-check text-emerald-600"></i> الكورسات النشطة بالمنصة</h3>
 <div class="flex items-center gap-2">
+    <select id="course-filter-stage" onchange="renderFilteredCoursesList()" class="px-2.5 py-1.5 rounded-xl border border-gray-200 text-[11px] font-bold bg-white cursor-pointer">
+        <option value="">كل المراحل</option>
+    </select>
+    <select id="course-filter-term" onchange="renderFilteredCoursesList()" class="px-2.5 py-1.5 rounded-xl border border-gray-200 text-[11px] font-bold bg-white cursor-pointer">
+        <option value="">كل الترمات</option>
+    </select>
     <button onclick="openDisableCourseModal()" class="bg-red-50 text-red-600 hover:bg-red-600 hover:text-white text-xs font-black px-3 py-1.5 rounded-xl border border-red-200 transition-all active:scale-95 flex items-center gap-1">
         <i class="fa-solid fa-ban"></i> تعطيل / تفعيل كورس
     </button>
@@ -1310,6 +1316,21 @@ function stageToCode(stage) {
 
 // المراحل الدراسية المعتمدة في المنصة (مصدر واحد يُستخدم في فلتر البحث وقائمة التعديل بالتقرير)
 const ACADEMIC_STAGES = ['الصف الأول الإعدادي', 'الصف الثاني الإعدادي', 'الصف الثالث الإعدادي', 'الصف الأول الثانوي', 'الصف الثاني الثانوي', 'الصف الثالث الثانوي'];
+// الترم الدراسي: كل المراحل ليها ترمين ما عدا الصف الثالث الثانوي (سنة كاملة بدون تقسيم ترم)
+const ACADEMIC_TERMS = ['الترم الأول', 'الترم الثاني'];
+const NO_TERM_STAGE = 'الصف الثالث الثانوي';
+function isNoTermStage(s) { return s === NO_TERM_STAGE; }
+// تفعيل/تعطيل اختيار الترم مربوط بالمرحلة المختارة (تالته ثانوي من غير ترم)
+function syncTermSelectWithStage(stageSel, termSel) {
+    if (!stageSel || !termSel) return;
+    const apply = () => {
+        const noTerm = isNoTermStage(stageSel.value);
+        termSel.disabled = noTerm;
+        if (noTerm) termSel.value = '';
+    };
+    stageSel.addEventListener('change', apply);
+    apply();
+}
 
 // مصفوفة تخزين أجزاء المحاضرة المتتابعة
 let lectureParts = [];
@@ -2266,9 +2287,38 @@ async function handleCourseUpload(e) {
     }
 }
 
+// فلترة الكورسات بالمرحلة والترم (تالته ثانوي مالهاش ترم، فالفلتر بيتجاهل الترم معاها)
+let allCoursesListData = [];
+function renderFilteredCoursesList() {
+    const stageF = document.getElementById('course-filter-stage')?.value || '';
+    const termF = document.getElementById('course-filter-term')?.value || '';
+    const filtered = allCoursesListData.filter(c => {
+        if (stageF && c.stage !== stageF) return false;
+        if (termF && !isNoTermStage(c.stage) && c.term !== termF) return false;
+        return true;
+    });
+    document.getElementById('table-count').innerText = `إجمالي: ${filtered.length}`;
+    const table = document.getElementById('course-list-table');
+    if (!filtered.length) {
+        table.innerHTML = `<tr><td colspan="6" class="text-center p-8 text-gray-400 font-bold">لا توجد كورسات مطابقة للفلتر.</td></tr>`;
+        return;
+    }
+    renderCourseRows(filtered);
+}
+
 async function fetchCoursesList() {
     const table = document.getElementById('course-list-table');
     table.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-gray-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الكورسات...</td></tr>`;
+
+    // تعبئة قوائم الفلتر مرة واحدة
+    const stageSel = document.getElementById('course-filter-stage');
+    if (stageSel && stageSel.options.length <= 1) {
+        ACADEMIC_STAGES.forEach(s => stageSel.add(new Option(s, s)));
+    }
+    const termSel = document.getElementById('course-filter-term');
+    if (termSel && termSel.options.length <= 1) {
+        ACADEMIC_TERMS.forEach(t => termSel.add(new Option(t, t)));
+    }
 
     try {
         const { data: courses, error } = await _supabase
@@ -2279,14 +2329,25 @@ async function fetchCoursesList() {
 
         if (error) throw error;
 
-        document.getElementById('table-count').innerText = `إجمالي: ${courses ? courses.length : 0}`;
+        allCoursesListData = courses || [];
 
-        if (!courses || courses.length === 0) {
+        if (!allCoursesListData.length) {
+            document.getElementById('table-count').innerText = 'إجمالي: 0';
             table.innerHTML = `<tr><td colspan="6" class="text-center p-8 text-gray-400 font-bold">لا توجد كورسات نشطة حالياً.</td></tr>`;
             return;
         }
 
-        table.innerHTML = courses.map(c => `
+        renderFilteredCoursesList();
+
+    } catch (err) {
+        console.error(err);
+        table.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-red-500 font-bold">حدث خطأ أثناء تحميل الكورسات.</td></tr>`;
+    }
+}
+
+function renderCourseRows(courses) {
+    const table = document.getElementById('course-list-table');
+    table.innerHTML = courses.map(c => `
             <tr class="hover:bg-gray-50/80 transition-colors">
                 <td class="p-4 px-5 font-bold text-slate-900 flex items-center gap-3">
                     <img src="${c.image_url || 'https://via.placeholder.com/150'}" class="w-12 h-12 rounded-xl object-cover border border-gray-200 shadow-sm" alt="${c.title}">
@@ -2318,11 +2379,6 @@ async function fetchCoursesList() {
                 </td>
             </tr>
         `).join('');
-
-    } catch (err) {
-        console.error(err);
-        table.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-red-500 font-bold">حدث خطأ أثناء تحميل الكورسات.</td></tr>`;
-    }
 }
 
 // ==========================================
@@ -4569,9 +4625,9 @@ async function clearChatScreen() {
 <script src="js/course-cert.js"></script>
 <script src="js/admin-course-certs.js"></script>
 <script src="js/admin-compete.js"></script>
-<script src="js/admin-corner.js?v=20261203b"></script>
+<script src="js/admin-corner.js?v=20261203c"></script>
 <script src="js/admin-stats.js?v=20261202a"></script>
-<script src="js/admin-coupons.js?v=20261203a"></script>
+<script src="js/admin-coupons.js?v=20261203c"></script>
 <script src="js/chat-link.js"></script>
 <script src="js/push-subscribe.js"></script>
 <script src="js/admin-push.js"></script>
