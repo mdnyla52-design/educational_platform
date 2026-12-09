@@ -47,8 +47,8 @@
       var an = norm(alias);
       if (!an) return;
       if (an === qNorm) { best = Math.max(best, 130); return; }
-      if (qNorm.indexOf(an) >= 0) { best = Math.max(best, 70 + Math.min(an.length, 14)); return; }
       var at = an.split(' ').filter(Boolean);
+      if (qNorm.indexOf(an) >= 0) { best = Math.max(best, 55 + at.length * 4 + Math.min(an.length, 12)); return; }
       var hit = at.filter(function (t) { return qTokens.indexOf(t) >= 0; }).length;
       if (hit) best = Math.max(best, 20 + hit * 16 - (at.length - hit) * 5);
     });
@@ -106,7 +106,7 @@
   }
 
   /* ------------------------------ مطابقة محلية ------------------------------ */
-  var GREET = /^(السلام|سلام|هاي|هلا|اهلا|أهلا|ازيك|إزيك|صباح|مساء|hello|hi)\b/;
+  var GREET_WORDS = ['السلام عليكم', 'السلام', 'سلام', 'هاي', 'هلا', 'اهلا', 'ازيك', 'صباح الخير', 'مساء الخير', 'hello', 'hi'];
   var IDENT = /(انت مين|مين انت|اسمك|بتعمل ايه|بتعرف تعمل ايه|تقدر تعمل ايه|مساعدة|مساعده|help)/;
 
   function matchLocal(text) {
@@ -114,7 +114,8 @@
     var qt = tokens(text);
     if (!q) return null;
 
-    if (GREET.test(q) && qt.length <= 3) {
+    var isGreet = GREET_WORDS.some(function (w) { return q.indexOf(norm(w)) === 0; });
+    if (isGreet && qt.length <= 3) {
       return { text: 'أهلاً يا مستر 👋 قوللي عايز تروح فين في لوحة التحكم وأنا أفتحهالك وأعلّم على الزرار بنفسي.' };
     }
     if (IDENT.test(q)) {
@@ -130,12 +131,15 @@
 
     if (best && bestScore >= (best.kind === 'element' ? 70 : 55)) {
       var scr = screenOf(best.panel);
-      var label = best.kind === 'element' ? best.name : (scr ? scr.name : '');
-      return {
-        text: (best.kind === 'element' ? 'تمام، فتحت ' + (scr ? scr.name : 'الشاشة') + ' وعلّمت على ' + label + '.' : 'تمام، فتحت ' + label + '.'),
-        panel: best.panel,
-        element: best.kind === 'element' ? best.elementId : null
-      };
+      var scrName = scr ? scr.name : 'الشاشة';
+      var target = best.kind === 'element' ? best.elementId : null;
+      var sel = target ? selectorFor(best.panel, target) : null;
+      var present = false;
+      if (sel) { try { present = !!document.querySelector(sel); } catch (e) { present = false; } }
+      if (target && present) {
+        return { text: 'تمام، فتحت ' + scrName + ' وعلّمت على ' + best.name + '.', panel: best.panel, element: target };
+      }
+      return { text: 'تمام، فتحت ' + scrName + '.', panel: best.panel, element: null };
     }
 
     // صفحات تانية في المنصة: بنقول مكانها كنص بس، مفيش تنقل بره لوحة التحكم
