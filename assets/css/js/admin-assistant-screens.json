@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "note": "سجل الشاشات: المساعد ممنوع يتصرف على أي عنصر مش موجود هنا. أي إضافة شاشة أو زرار لازم تتضاف هنا الأول.",
+  "pages": [
+    {
+      "id": "admin",
+      "path": "/admain-dashboard.html",
+      "name": "لوحة التحكم",
+      "aliases": ["لوحة التحكم", "لوحه التحكم", "لوحة الادمن", "لوحة الأدمن", "الادمن", "الأدمن", "admin", "dashboard"],
+      "screens": [
+        {
+          "id": "course",
+          "panel": "course",
+          "name": "رفع المحاضرات والأجزاء",
+          "aliases": ["رفع المحاضرات", "رفع محاضرة", "المحاضرات", "الكورسات", "كورس جديد", "اضافة كورس", "إضافة كورس", "رفع الكورسات", "الاجزاء"],
+          "desc": "إنشاء كورس جديد وتقسيم المحاضرة لأجزاء مشروطة، وتحديد الصف والترم والسعر.",
+          "highlight": "#tab-course-btn",
+          "elements": [
+            { "id": "title", "name": "خانة عنوان الكورس", "aliases": ["عنوان الكورس", "اسم الكورس", "العنوان"], "selector": "#titleInput" },
+            { "id": "stage", "name": "اختيار الصف الدراسي", "aliases": ["الصف", "المرحلة", "الصف الدراسي"], "selector": "#stageInput" },
+            { "id": "term", "name": "اختيار الترم", "aliases": ["الترم", "الترم الدراسي"], "selector": "#termInput" },
+            { "id": "price", "name": "خانة السعر", "aliases": ["السعر", "سعر الكورس", "التكلفة"], "selector": "#priceInput" },
+            { "id": "image", "name": "صورة الكورس", "aliases": ["صورة الكورس", "غلاف الكورس"], "selector": "#imageFileInput" },
+            { "id": "submit", "name": "زرار حفظ الكورس", "aliases": ["حفظ الكورس", "زرار الحفظ", "انشاء الكورس"], "selector": "#submitBtn" }
+          ]
+        },
+        {
+          "id": "student",
+          "panel": "student",
+          "name": "الطلاب والاشتراكات",
+          "aliases": ["الطلاب", "طلاب", "الاشتراكات", "اشتراكات", "اشتراك", "بحث طالب", "طلبات الاشتراك", "الطلبات المعلقة"],
+          "desc": "بحث عن طالب بالاسم أو الكود، مراجعة الاشتراكات، وقبول أو رفض طلبات الدفع المعلقة.",
+          "highlight": "#tab-student-btn",
+          "elements": [
+            { "id": "search", "name": "خانة بحث الطلاب", "aliases": ["بحث", "البحث", "ابحث عن طالب", "بحث بالكود"], "selector": "#studentSearchQuery" },
+            { "id": "stagefilter", "name": "فلتر الصف في الطلاب", "aliases": ["فلتر الصف", "تصفية بالصف"], "selector": "#studentStageFilter" },
+            { "id": "pending", "name": "جدول طلبات الاشتراك المعلقة", "aliases": ["الطلبات المعلقة", "طلبات الدفع", "فواتير معلقة"], "selector": "#pending-subscriptions-table" }
+          ]
+        },
+        {
+          "id": "coupon",
+          "panel": "coupon",
+          "name": "أكواد الكروت",
+          "aliases": ["اكواد الكروت", "أكواد الكروت", "الكروت", "كروت السنتر", "اكواد", "أكواد", "الكوبونات", "طباعة الكروت"],
+          "desc": "توليد أكواد كروت السنتر لكورس معين بسعر وعدد محددين، وطباعتها QR.",
+          "highlight": "#tab-coupon-btn",
+          "elements": [
+            { "id": "price", "name": "سعر الكارت", "aliases": ["سعر الكارت", "سعر الكود"], "selector": "#couponPriceInput" },
+            { "id": "count", "name": "عدد الكروت", "aliases": ["عدد الكروت", "كم كارت", "الكمية"], "selector": "#couponCountInput" },
+            { "id": "course", "name": "اختيار الكورس للكارت", "aliases": ["كورس الكارت", "الكورس"], "selector": "#couponCourseSelect" }
+          ]
+        },
+        {
+          "id": "notification",
+          "panel": "notification",
+          "name": "التنبيهات",
+          "aliases": ["التنبيهات", "الاشعارات", "الإشعارات", "تنبيه", "اشعار", "إشعار", "رسالة للطلاب", "بعت رسالة"],
+          "desc": "إرسال تنبيه أو إشعار لطلاب صف معين أو كورس معين أو طالب واحد.",
+          "highlight": "#tab-notification-btn",
+          "elements": [
+            { "id": "stage", "name": "اختيار جمهور التنبيه", "aliases": ["جمهور التنبيه", "الصف", "المستهدفين"], "selector": "#notifStageSelect" },
+            { "id": "message", "name": "نص التنبيه", "aliases": ["نص التنبيه", "نص الرسالة", "الرسالة"], "selector": "#notificationMessage" },
+            { "id": "send", "name": "زرار إرسال التنبيه", "aliases": ["ارسال التنبيه", "إرسال", "زرار الارسال"], "selector": "#notifBtn" }
+          ]
+        },
+        {
+          "id": "grading",
+          "panel": "grading",
+          "name": "تصحيح المقالي",
+          "aliases": ["تصحيح المقالي", "المقالي", "التصحيح", "تصحيح الامتحانات", "اسئلة مقالية"],
+          "desc": "تصحيح الأسئلة المقالية يدويًا للامتحانات اللي فيها أسئلة مقالية.",
+          "highlight": "#tab-grading-btn",
+          "elements": []
+        },
+        {
+          "id": "admin",
+          "panel": "admin",
+          "name": "إدارة الأدمن",
+          "aliases": ["ادارة الادمن", "إدارة الأدمن", "الادمن", "الأدمن", "اضافة ادمن", "إضافة أدمن", "المشرفين", "صلاحيات", "باسورد ادمن"],
+          "desc": "إنشاء أدمن جديد (اسم + هاتف + جيميل + باسورد) أو تغيير باسورد أدمن موجود.",
+          "highlight": "#tab-admin-btn",
+          "elements": [
+            { "id": "name", "name": "خانة اسم الأدمن", "aliases": ["اسم الادمن", "اسم الأدمن"], "selector": "#newAdminName" },
+            { "id": "phone", "name": "خانة هاتف الأدمن", "aliases": ["رقم الادمن", "هاتف الادمن", "موبايل الادمن"], "selector": "#newAdminPhone" },
+            { "id": "email", "name": "خانة جيميل الأدمن", "aliases": ["جيميل الادمن", "ايميل الادمن", "بريد الادمن"], "selector": "#newAdminEmail" },
+            { "id": "password", "name": "خانة باسورد الأدمن", "aliases": ["باسورد الادمن", "كلمة سر الادمن"], "selector": "#newAdminPassword" },
+            { "id": "create", "name": "زرار إنشاء الأدمن", "aliases": ["انشاء الادمن", "إضافة الادمن", "زرار الانشاء"], "selector": "#newAdminBtn" },
+            { "id": "search", "name": "بحث الأدمن", "aliases": ["بحث ادمن", "ابحث عن ادمن"], "selector": "#adminSearchInput" }
+          ]
+        },
+        {
+          "id": "archive",
+          "panel": "archive",
+          "name": "الأرشيف الأكاديمي",
+          "aliases": ["الارشيف", "الأرشيف", "ارشيف", "ارشفة", "الارشيف الاكاديمي", "ارشفة الاسبوع", "الاسبوع السابق"],
+          "desc": "أرشفة الأسبوع الحالي ونقل الكورسات ولوحة الشرف وسجل الاشتراكات للأرشيف.",
+          "highlight": "#tab-archive-btn",
+          "elements": [
+            { "id": "courses", "name": "جدول الكورسات المؤرشفة", "aliases": ["الكورسات المؤرشفة", "كورسات الارشيف"], "selector": "#archived-courses-table" },
+            { "id": "honor", "name": "أرشيف لوحة الشرف", "aliases": ["لوحة الشرف", "ارشيف الشرف", "الاوائل"], "selector": "#honor-roll-archives-table" },
+            { "id": "subs", "name": "سجل الاشتراكات المؤرشف", "aliases": ["سجل الاشتراكات", "الاشتراكات القديمة"], "selector": "#subscription-history-archive-table" }
+          ]
+        },
+        {
+          "id": "stats",
+          "panel": "stats",
+          "name": "الإحصائيات",
+          "aliases": ["الاحصائيات", "الإحصائيات", "احصائيات", "ارقام", "أرقام", "تقارير", "احصاء"],
+          "desc": "لوحة إحصائيات المنصة: الطلاب، الاشتراكات، الكورسات، الأكواد، والأدمن، بفلاتر تاريخ.",
+          "highlight": "#tab-stats-btn",
+          "elements": [
+            { "id": "filters", "name": "فلاتر الإحصائيات", "aliases": ["فلتر التاريخ", "من تاريخ", "الى تاريخ", "فلاتر"], "selector": "#stats-filters" },
+            { "id": "tabs", "name": "أقسام الإحصائيات", "aliases": ["اقسام الاحصائيات", "تبويبات الاحصائيات"], "selector": "#stats-tabs" },
+            { "id": "body", "name": "جدول الإحصائيات", "aliases": ["جدول الاحصائيات", "بيانات الاحصائيات"], "selector": "#stats-body" }
+          ]
+        },
+        {
+          "id": "offers",
+          "panel": "offers",
+          "name": "الخصومات والباقات",
+          "aliases": ["الخصومات", "خصومات", "الباقات", "باقة", "العروض", "عروض", "كوبون خصم", "باكدج"],
+          "desc": "إنشاء باقات وكوبونات خصم لكل صف، مع خصم تناسبي للكورسات المشتراة بالفعل.",
+          "highlight": "#tab-offers-btn",
+          "elements": [
+            { "id": "preview", "name": "معاينة الباقة", "aliases": ["معاينة الباقة", "معاينة الخصم"], "selector": "#bd-preview" }
+          ]
+        },
+        {
+          "id": "compete",
+          "panel": "compete",
+          "name": "المنافسة",
+          "aliases": ["المنافسة", "منافسة", "المتصدرين", "لوحة الشرف", "الاوائل", "الأوائل", "الشهادات", "شارات", "صقر الصدارة"],
+          "desc": "لوحة المتصدرين الأسبوعية، أرشفة، شهادات ذهبية وفضية وبرونزية، وشارة صقر الصدارة.",
+          "highlight": "#tab-compete-btn",
+          "elements": [
+            { "id": "tabs", "name": "أقسام المنافسة", "aliases": ["اقسام المنافسة", "تبويبات المنافسة"], "selector": "#compete-tabs" },
+            { "id": "body", "name": "جدول المتصدرين", "aliases": ["جدول المتصدرين", "الترتيب", "المتصدرين"], "selector": "#compete-body" }
+          ]
+        },
+        {
+          "id": "corner",
+          "panel": "corner",
+          "name": "الركن",
+          "aliases": ["الركن", "ركن التحديات", "التحديات", "المسابقات", "مسابقة", "تحدي", "ركن المذكرات", "المذكرات"],
+          "desc": "ركن التحديات والمسابقات: رفع تحدي HTML أو PDF أو لينك أو امتحان مسابقة بتصحيح آلي.",
+          "highlight": "#tab-corner-btn",
+          "elements": [
+            { "id": "active", "name": "حالة الركن", "aliases": ["الركن شغال", "تفعيل الركن", "الركن النشط"], "selector": "#cn-active" },
+            { "id": "exam", "name": "قسم امتحانات المسابقة", "aliases": ["امتحان مسابقة", "امتحانات المسابقات"], "selector": "#cn-exam-box" }
+          ]
+        },
+        {
+          "id": "watch",
+          "panel": "watch",
+          "name": "متابعة المشاهدة",
+          "aliases": ["متابعة المشاهدة", "المشاهدة", "متابعة الفيديوهات", "نسبة المشاهدة", "watch"],
+          "desc": "متابعة نسبة مشاهدة الطلاب للمحاضرات، حسب الطالب أو حسب المحاضرة، مع تصدير CSV.",
+          "highlight": "#tab-watch-btn",
+          "elements": [
+            { "id": "bystudent", "name": "عرض حسب الطالب", "aliases": ["حسب الطالب", "عرض الطلاب"], "selector": "#watch-mode-student" },
+            { "id": "search", "name": "بحث في المشاهدة", "aliases": ["بحث المشاهدة", "ابحث عن طالب"], "selector": "#watch-search" },
+            { "id": "stage", "name": "فلتر الصف في المشاهدة", "aliases": ["فلتر الصف", "الصف"], "selector": "#watch-stage-filter" }
+          ]
+        },
+        {
+          "id": "live",
+          "panel": "live",
+          "name": "البث المباشر (OBS)",
+          "aliases": ["البث المباشر", "البث", "بث مباشر", "لايف", "live", "obs", "حصص لايف"],
+          "desc": "بدء بث مباشر بلينك يوتيوب أو OBS، مع شات للحصة.",
+          "highlight": "#tab-live-btn",
+          "elements": [
+            { "id": "title", "name": "عنوان البث", "aliases": ["عنوان البث", "اسم الحصة"], "selector": "#liveTitleInput" },
+            { "id": "youtube", "name": "لينك يوتيوب للبث", "aliases": ["لينك اليوتيوب", "رابط البث", "يوتيوب"], "selector": "#liveYoutubeInput" },
+            { "id": "start", "name": "زرار بدء البث", "aliases": ["بدء البث", "ابدأ البث"], "selector": "#startLiveBtn" }
+          ]
+        }
+      ]
+    }
+  ],
+  "links": [
+    { "name": "صفحة الطالب", "path": "/student-dashboard.html", "aliases": ["صفحة الطالب", "درجاتي", "دashboard الطالب"] },
+    { "name": "ركن المذكرات", "path": "/notes.html", "aliases": ["المذكرات", "الملازم"] },
+    { "name": "ركن الامتحانات", "path": "/exams-room.html", "aliases": ["الامتحانات", "غرفة الامتحانات"] },
+    { "name": "الشات الصفي", "path": "/chat.html", "aliases": ["الشات", "الشات الصفي"] },
+    { "name": "طباعة الكروت", "path": "/cards-print.html", "aliases": ["طباعة الكروت", "طباعة الاكواد"] },
+    { "name": "التحقق من الشهادة", "path": "/verify-certificate.html", "aliases": ["التحقق من الشهادة", "شهادة"] },
+    { "name": "الصفحة الرئيسية", "path": "/index.html", "aliases": ["الرئيسية", "الصفحة الرئيسية"] }
+  ]
+}
