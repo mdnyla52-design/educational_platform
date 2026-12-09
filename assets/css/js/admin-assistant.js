@@ -123,13 +123,12 @@
 
     var best = null, bestScore = 0;
     (state.index || []).forEach(function (c) {
-      var s = scoreAliases(q, qt, c.aliases);
-      if (s > bestScore || (s === bestScore && s > 0 && c.kind === 'element' && best && best.kind === 'screen')) {
-        bestScore = s; best = c;
-      }
+      // الزرار المحدد بيكسب على التبويب لو الاتنين اتطابقوا، لأنه أدق
+      var s = scoreAliases(q, qt, c.aliases) + (c.kind === 'element' ? 18 : 0);
+      if (s > bestScore) { bestScore = s; best = c; }
     });
 
-    if (best && bestScore >= 55) {
+    if (best && bestScore >= (best.kind === 'element' ? 70 : 55)) {
       var scr = screenOf(best.panel);
       var label = best.kind === 'element' ? best.name : (scr ? scr.name : '');
       return {
