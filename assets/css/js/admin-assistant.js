@@ -145,7 +145,7 @@
     // صفحات تانية في المنصة: بنقول مكانها كنص بس، مفيش تنقل بره لوحة التحكم
     var links = (state.registry && state.registry.links) || [];
     for (var i = 0; i < links.length; i++) {
-      if (scoreAliases(q, qt, [links[i].name].concat(links[i].aliases || [])) >= 70) {
+      if (scoreAliases(q, qt, [links[i].name].concat(links[i].aliases || [])) >= 60) {
         return { text: links[i].name + ' على المسار ' + links[i].path + ' — تقدر تفتحه في تاب جديد. أنا تنقلي جوه لوحة التحكم بس.' };
       }
     }
