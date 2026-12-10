@@ -11,11 +11,9 @@
   window.__AA_LOADED = true;
 
   var REGISTRY_URL = '/js/admin-assistant-screens.json?v=1';
-  var FN_NAME = 'admin-assistant';
+  var FN_URL = '/api/assistant';   // Vercel serverless: مفتاح Gemini على السيرفر فقط
   var AI_DAILY_LIMIT = 40;      // حد محلي في المتصفح فوق حد السيرفر
   var HIGHLIGHT_MS = 5000;
-  var FALLBACK_SB_URL = 'https://qevjftfnxcelrlsunagq.supabase.co';
-  var FALLBACK_SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884';
 
   var state = { registry: null, index: null, open: false, busy: false, mounted: false };
 
@@ -316,14 +314,6 @@
     });
   }
 
-  function sbUrl() {
-    try { if (typeof SUPABASE_URL === 'string' && SUPABASE_URL) return SUPABASE_URL; } catch (e) {}
-    return FALLBACK_SB_URL;
-  }
-  function sbAnon() {
-    try { if (typeof SUPABASE_ANON_KEY === 'string' && SUPABASE_ANON_KEY) return SUPABASE_ANON_KEY; } catch (e) {}
-    return FALLBACK_SB_ANON;
-  }
   function sbClient() {
     try { if (typeof _supabase !== 'undefined' && _supabase && _supabase.auth) return _supabase; } catch (e) {}
     return null;
@@ -350,12 +340,11 @@
     showTyping(true);
 
     tokenP.then(function (token) {
-      return fetch(sbUrl() + '/functions/v1/' + FN_NAME, {
+      return fetch(FN_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'apikey': sbAnon(),
-          'Authorization': 'Bearer ' + (token || sbAnon())
+          'Authorization': 'Bearer ' + (token || '')
         },
         body: JSON.stringify({ q: text, page: 'admin' })
       });
@@ -374,7 +363,7 @@
         return;
       }
       if (r.status === 404 || r.status === 503) {
-        addMsg('bot', 'الأسئلة الحرة لسه مش متاحة على السيرفر (دالة admin-assistant مش منشورة). الأوامر المباشرة شغالة عادي.');
+        addMsg('bot', 'الأسئلة الحرة مش متاحة دلوقتي (إعدادات السيرفر لسه ناقصة). الأوامر المباشرة زي «افتح الطلاب» شغالة عادي.');
         return;
       }
       if (!r.ok || !r.data || !r.data.answer) {
