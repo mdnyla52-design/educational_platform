@@ -47,6 +47,13 @@ ${REGISTRY_TEXT}
 مسارات صفحات تانية في المنصة:
 ${LINKS_TEXT}`;
 
+// تقليل بيانات الطلبة: بنشيل الإيميلات وأرقام الموبايل من السؤال قبل ما يتبعت للـAI
+function redact(text) {
+  return String(text || '')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[بريد]')
+    .replace(/\+?\d[\d\s\-]{8,}\d/g, '[رقم]');
+}
+
 const MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
 const PER_ADMIN_MAX = 10;
 const PER_ADMIN_WINDOW_MS = 10 * 60 * 1000;
@@ -163,7 +170,8 @@ module.exports = async (req, res) => {
     const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
     if (!key) { res.status(503).json({ error: 'مفتاح الذكاء الاصطناعي مش متظبط على السيرفر.' }); return; }
 
-    const out = await askGemini(key, q);
+    const safeQ = redact(q);
+    const out = await askGemini(key, safeQ);
     if (!out) { res.status(502).json({ error: 'الذكاء الاصطناعي مش راد دلوقتي. جرب أمر مباشر زي «افتح الطلاب».' }); return; }
 
     res.status(200).json({ ...out, ai: true });
