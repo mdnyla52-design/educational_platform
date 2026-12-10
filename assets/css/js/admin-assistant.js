@@ -107,10 +107,54 @@
   var GREET_WORDS = ['السلام عليكم', 'السلام', 'سلام', 'هاي', 'هلا', 'اهلا', 'ازيك', 'صباح الخير', 'مساء الخير', 'hello', 'hi'];
   var IDENT = /(انت مين|مين انت|اسمك|بتعمل ايه|بتعرف تعمل ايه|تقدر تعمل ايه|مساعدة|مساعده|help)/;
 
+  /* ---------- أسئلة بيانات: بتتجاوب من أرقام اللوحة نفسها، بدون AI وبدون مفتاح ---------- */
+  var DATA_NOUNS = [
+    { re: /(طالب|طلاب|طلبه|مسجل|مسجلين)/, el: 'stats-students-count', label: 'طالب مسجل على المنصة' },
+    { re: /(اشتراك|اشتراكات|طلبات|معلق|دفع|فلوس|مدفوع)/, el: 'stats-pending-count', label: 'طلب اشتراك مستني الموافقة' },
+    { re: /(كورس|كورسات|محاضرات|دورات)/, el: 'stats-count', label: 'كورس على المنصة' },
+    { re: /(كود|اكواد|كروت|كرت|سنتر)/, el: 'stats-codes-count', label: 'كود متاح' },
+    { re: /(ادمن|مشرف|مشرفين|مسوول)/, el: 'stats-admins-count', label: 'أدمن' }
+  ];
+  var STAGE_WORDS = /(الصف|المرحله|اعدادي|ثانوي|اولي|تانيه|ثالثه|رابعه|الاول|الثاني|الثالث|الرابع)/;
+
+  function dataAnswer(text) {
+    var q = norm(text);
+    if (!/(كام|كم|عدد|اجمالي|قد ايه)/.test(q)) return null;
+    if (STAGE_WORDS.test(q)) return null; // سؤال بمرحلة معينة → نسيبه للـAI
+    for (var i = 0; i < DATA_NOUNS.length; i++) {
+      if (DATA_NOUNS[i].re.test(q)) {
+        var node = document.getElementById(DATA_NOUNS[i].el);
+        var raw = node ? String(node.innerText || '').trim() : '';
+        var m = raw.match(/[0-9]+/);
+        if (!m) return { text: 'أرقام اللوحة لسه بتتحمل. استنى ثانية وجرّب تاني.' };
+        return { text: 'في ' + m[0] + ' ' + DATA_NOUNS[i].label + '.' };
+      }
+    }
+    return null;
+  }
+
+  /* ---------- توجيه: السؤال الطويل أو اللي بينتهي بـ؟ يروح للـAI، والأوامر القصيرة تفضل محلية ---------- */
+  var ASK_PREFIX = /^(امتي|ليه|ليش|ازاي|ايه|مين|هل|ممكن|كام|كم|قد ايه|وقت ايه|هل)/;
+  var WHERE_PREFIX = /^(فين|مكان|روح|افتح|ادخل|انتقل|انقل|وريني|اعرض|اظهر|خدني|وديني)/;
+
+  function shouldAskAI(text) {
+    var raw = String(text || '').trim();
+    var q = norm(raw);
+    var words = q ? q.split(' ').length : 0;
+    var qmark = /[?؟]\s*$/.test(raw);
+    if (ASK_PREFIX.test(q)) return true;
+    if (words > 6) return true;
+    if (qmark && !WHERE_PREFIX.test(q)) return true;
+    return false;
+  }
+
   function matchLocal(text) {
     var q = norm(text);
     var qt = tokens(text);
     if (!q) return null;
+
+    var data = dataAnswer(text);
+    if (data) return data;
 
     var isGreet = GREET_WORDS.some(function (w) { return q.indexOf(norm(w)) === 0; });
     if (isGreet && qt.length <= 3) {
@@ -119,6 +163,9 @@
     if (IDENT.test(q)) {
       return { text: 'أنا مساعد لوحة التحكم. بفتحلك أي تبويب في اللوحة (الطلاب، الأكواد، التنبيهات، الإحصائيات، المنافسة، الركن، المشاهدة، البث) وأعلّم على الزرار اللي محتاجه. الأوامر المباشرة بتشتغل من غير أي تكلفة.' };
     }
+
+    // سؤال حقيقي → يسيب المطابقة المحلية ويروح للـAI
+    if (shouldAskAI(text)) return null;
 
     var best = null, bestScore = 0;
     (state.index || []).forEach(function (c) {
