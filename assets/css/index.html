@@ -596,7 +596,7 @@
             if (!url) return '';
             if (url.indexOf('/storage/v1/object/public/') === -1) return url;
             if (/[?&]width=/.test(url)) return url;
-            return url.replace('/object/public/', '/render/image/public/') + (url.indexOf('?') > -1 ? '&' : '?') + 'width=' + width + '&quality=75&format=webp';
+            return url.replace('/object/public/', '/render/image/public/') + (url.indexOf('?') > -1 ? '&' : '?') + 'width=' + width + '&resize=contain&quality=75&format=webp';
         }
 
         // متغيرات التحكم الخاصة بالأدمن وترتيب الكورسات
