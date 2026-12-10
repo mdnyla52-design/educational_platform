@@ -355,7 +355,7 @@
                     <div class="absolute w-64 h-64 lg:w-80 lg:h-80 bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full blur-3xl opacity-30 animate-pulse"></div>
                     
                     <div class="relative w-64 h-64 lg:w-80 lg:h-80 rounded-[2rem] overflow-hidden border-4 border-white dark:border-gray-800 shadow-2xl animate-float bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-                        <img src="assets/image/MR magdy.png" alt="الأستاذ مجدي شعبان شافعي" class="w-full h-full object-cover">
+                        <img src="assets/image/MR magdy.webp" width="640" height="640" decoding="async" fetchpriority="high" alt="الأستاذ مجدي شعبان شافعي" class="w-full h-full object-cover">
                     </div>
 
                     <div class="mt-8 relative z-10 w-full px-4">
@@ -590,6 +590,14 @@
         const SUPABASE_URL = 'https://qevjftfnxcelrlsunagq.supabase.co'; 
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // صور الكورسات: بنطلب نسخة بالمقاس اللي محتاجينه بدل الصورة الكاملة (Supabase Storage)
+        function courseImgUrl(url, width) {
+            if (!url) return '';
+            if (url.indexOf('/storage/v1/object/public/') === -1) return url;
+            if (/[?&]width=/.test(url)) return url;
+            return url.replace('/object/public/', '/render/image/public/') + (url.indexOf('?') > -1 ? '&' : '?') + 'width=' + width + '&quality=75&format=webp';
+        }
 
         // متغيرات التحكم الخاصة بالأدمن وترتيب الكورسات
         let cachedCourses = [];
@@ -1311,10 +1319,14 @@
                         <div class="relative aspect-video bg-slate-900 overflow-hidden flex items-center justify-center">
                             ${hasImage ? `
                                 <img 
-                                    src="${course.image_url}" 
+                                    src="${courseImgUrl(course.image_url, 800)}" 
+                                    srcset="${courseImgUrl(course.image_url, 400)} 400w, ${courseImgUrl(course.image_url, 800)} 800w" 
+                                    sizes="(min-width: 1024px) 400px, (min-width: 768px) 45vw, 92vw" 
+                                    width="1200" height="675" 
+                                    loading="lazy" decoding="async" 
                                     alt="${course.title}" 
                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                                    onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" 
+                                    onerror="if (this.dataset.fb) { this.style.display='none'; this.nextElementSibling.classList.remove('hidden'); } else { this.dataset.fb='1'; this.removeAttribute('srcset'); this.src='${course.image_url}'; }" 
                                 />
                             ` : ''}
 
