@@ -156,7 +156,7 @@
     L.push('👤 الكود: ' + r.code + ' | ' + r.stage);
     L.push('📅 مشترك من: ' + dateAr(r.since) + (r.until ? ' | الوصول متاح حتى: ' + dateAr(r.until) : ''));
     L.push('🎬 المشاهدة: أكمل ' + r.done + ' من ' + r.total + ' محاضرة' + (r.total ? ' (' + r.pct + '%)' : '') + ' | ' + r.minutes + ' دقيقة فعلية');
-    if (r.examsN) L.push('📝 الامتحانات: متوسط درجاته ' + r.avgScore + '% في ' + r.examsN + ' امتحان');
+    if (r.examsN) L.push('📝 الامتحانات: متوسط درجاته ' + r.avgScore + '% في ' + r.examsN + ' ' + (r.examsN >= 3 && r.examsN <= 10 ? 'امتحانات' : 'امتحان'));
     else L.push('📝 الامتحانات: لسه ما أدّاش أي امتحان في الباقة');
     L.push('⭐ النقاط: ' + r.totalPoints + ' إجمالي | ' + r.weekly + ' هذا الأسبوع');
     L.push('');
