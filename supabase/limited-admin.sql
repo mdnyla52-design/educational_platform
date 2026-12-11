@@ -249,7 +249,7 @@ begin
           select case
             when public.is_full_admin() then public.admin_coupons_list_raw()::jsonb
             else coalesce((
-              select jsonb_agg(c - 'value' - 'discount_total')
+              select jsonb_agg(c - 'value' - 'discount_total' - 'discount' - 'amount' - 'price')
               from jsonb_array_elements(coalesce(public.admin_coupons_list_raw()::jsonb, '[]'::jsonb)) c
             ), '[]'::jsonb)
           end;
