@@ -30,7 +30,28 @@ const LINKS_TEXT = `- صفحة الطالب = /student-dashboard.html
 - التحقق من الشهادة = /verify-certificate.html
 - الصفحة الرئيسية = /index.html`;
 
-const SYSTEM = `انت مساعد لوحة تحكم منصة العلم والإيمان (لوحة الأدمن). بتكلم الأدمن بالمصري، وبترد باقتضاب: سطر أو سطرين، من غير مقدمات ولا تحيات.
+// شاشات مقفولة على الأدمن المحدود
+const LIMITED_BLOCKED_PANELS = ['stats', 'archive'];
+const LIMITED_BLOCKED_KEYS = ['archive:courses', 'archive:honor', 'archive:subs', 'stats:filters', 'stats:tabs', 'stats:body'];
+
+function registryTextFor(limited) {
+  if (!limited) return REGISTRY_TEXT;
+  return REGISTRY_TEXT
+    .split('\n')
+    .filter((line) => !LIMITED_BLOCKED_PANELS.some((p) => line.indexOf('- ' + p + ' |') === 0))
+    .join('\n');
+}
+
+function linksTextFor(limited) {
+  if (!limited) return LINKS_TEXT;
+  return LINKS_TEXT
+    .split('\n')
+    .filter((line) => line.indexOf('طباعة الكروت') === -1)
+    .join('\n');
+}
+
+function buildSystem(limited) {
+  return `انت مساعد لوحة تحكم منصة العلم والإيمان (لوحة الأدمن). بتكلم الأدمن بالمصري، وبترد باقتضاب: سطر أو سطرين، من غير مقدمات ولا تحيات.
 
 مهمتك: تجاوب سؤاله، ولو السؤال معناه إنه عايز يروح لشاشة أو زرار في اللوحة، تحدد panel_id (و element_id لو فيه زرار محدد).
 
@@ -40,12 +61,14 @@ const SYSTEM = `انت مساعد لوحة تحكم منصة العلم والإ
 3. مفيش تنقل بره لوحة التحكم. لو بيسأل عن صفحة تانية في المنصة، قوله مسارها من قايمة المسارات واكتب none.
 4. متقولش أي بيانات عن طلاب أو درجات، ومتدّيش نصايح مالية أو قانونية.
 5. خليك دقيق في أسماء الأزرار زي ما هي.
+${limited ? '6. اللي بيسألك دلوقتي أدمن محدود: ممنوع تمامًا تتكلم عن أي رقم مالي (أسعار، مبالغ مدفوعة، إيرادات، قيم كروت أو كوبونات، إجماليات) وممنوع تفتح شاشة الإحصائيات أو الأرشيف. لو سأل عن أي حاجة من دي قوله: «الأرقام المالية والإحصائيات مش متاحة للأدمن المحدود.» واكتب none.\n7. الأعداد العادية (عدد الطلاب، عدد الكورسات، عدد الأكواد، عدد الأدمن، الطلبات المعلقة) مسموح بيها.' : ''}
 
 الشاشات في لوحة التحكم (panel_id | الاسم | العناصر):
-${REGISTRY_TEXT}
+${registryTextFor(limited)}
 
 مسارات صفحات تانية في المنصة:
-${LINKS_TEXT}`;
+${linksTextFor(limited)}`;
+}
 
 // تقليل بيانات الطلبة: بنشيل الإيميلات وأرقام الموبايل من السؤال قبل ما يتبعت للـAI
 function redact(text) {
@@ -79,18 +102,27 @@ async function liveUser(token) {
   return u && u.id ? u : null;
 }
 
-async function isAdmin(userId, token) {
-  const r = await fetch(`${LIVE_URL}/rest/v1/admins?select=id&id=eq.${encodeURIComponent(userId)}`, {
-    headers: { apikey: LIVE_ANON, Authorization: `Bearer ${token}` },
-  });
-  if (!r.ok) return false;
-  const rows = await r.json().catch(() => null);
-  return Array.isArray(rows) && rows.length > 0;
+async function adminRow(userId, token) {
+  const h = { apikey: LIVE_ANON, Authorization: `Bearer ${token}` };
+  const r = await fetch(`${LIVE_URL}/rest/v1/admins?select=id,admin_type&id=eq.${encodeURIComponent(userId)}`, { headers: h });
+  if (r.ok) {
+    const rows = await r.json().catch(() => null);
+    if (Array.isArray(rows) && rows.length) return rows[0];
+    if (Array.isArray(rows)) return null;
+  }
+  // لو عمود نوع الأدمن لسه مش موجود على السيرفر
+  const r2 = await fetch(`${LIVE_URL}/rest/v1/admins?select=id&id=eq.${encodeURIComponent(userId)}`, { headers: h });
+  if (!r2.ok) return null;
+  const rows2 = await r2.json().catch(() => null);
+  return Array.isArray(rows2) && rows2.length ? { id: userId, admin_type: 'full' } : null;
 }
 
-async function askGemini(key, q) {
+// أي سؤال فيه رقم مالي: للأدمن المحدود بنرفضه قبل ما يتبعت للـAI (توفير + نتيجة مضمونة)
+const MONEY_RE = /(فلوس|مبلغ|مدفوع|مدفوعات|دفعت|إيراد|ايراد|إيرادات|ايرادات|سعر|أسعار|اسعار|بكام|بكم|تكلفة|كوبون|كوبونات|خصم|خصومات|كارت|كروت|كارنيه|إجمالي|اجمالي|حصيلة|تحصيل|قيمة|قيم|ميزانية|دخل|أرباح|ارباح|فاتورة|فواتير|إيصال|ايصال|إيصالات|ايسالات|receipt|revenue|price|amount)/i;
+
+async function askGemini(key, q, limited) {
   const payload = {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
+    systemInstruction: { parts: [{ text: buildSystem(limited) }] },
     contents: [{ role: 'user', parts: [{ text: q }] }],
     generationConfig: {
       temperature: 0.2,
@@ -100,8 +132,8 @@ async function askGemini(key, q) {
         type: 'OBJECT',
         properties: {
           answer: { type: 'STRING' },
-          panel_id: { type: 'STRING', enum: [...PANELS, 'none'] },
-          element_id: { type: 'STRING', enum: [...ELEMENT_KEYS, 'none'] },
+          panel_id: { type: 'STRING', enum: [...(limited ? PANELS.filter((p) => LIMITED_BLOCKED_PANELS.indexOf(p) === -1) : PANELS), 'none'] },
+          element_id: { type: 'STRING', enum: [...(limited ? ELEMENT_KEYS.filter((k) => LIMITED_BLOCKED_KEYS.indexOf(k) === -1) : ELEMENT_KEYS), 'none'] },
         },
         required: ['answer'],
       },
@@ -129,8 +161,8 @@ async function askGemini(key, q) {
       if (!answer) { lastErr = `${model}:noanswer`; continue; }
       const rawPanel = String(parsed.panel_id || '');
       const rawElement = String(parsed.element_id || '');
-      let panel = PANELS.includes(rawPanel) ? rawPanel : '';
-      let element = ELEMENT_KEYS.includes(rawElement) ? rawElement : '';
+      let panel = PANELS.includes(rawPanel) && !(limited && LIMITED_BLOCKED_PANELS.includes(rawPanel)) ? rawPanel : '';
+      let element = ELEMENT_KEYS.includes(rawElement) && !(limited && LIMITED_BLOCKED_KEYS.includes(rawElement)) ? rawElement : '';
       if (element && panel && !element.startsWith(panel + ':')) element = '';
       if (element && !panel) panel = element.split(':')[0];
       return { answer: answer.slice(0, 600), panel_id: panel || null, element_id: element ? element.split(':')[1] : null, model };
@@ -153,7 +185,9 @@ module.exports = async (req, res) => {
 
     const user = await liveUser(token);
     if (!user) { res.status(401).json({ error: 'برجاء تسجيل الدخول أولاً.' }); return; }
-    if (!(await isAdmin(user.id, token))) { res.status(403).json({ error: 'ده الإجراء للأدمن فقط.' }); return; }
+    const me = await adminRow(user.id, token);
+    if (!me) { res.status(403).json({ error: 'ده الإجراء للأدمن فقط.' }); return; }
+    const limited = me.admin_type === 'limited';
 
     if (!allowInMemory(`admin:${user.id}`, PER_ADMIN_MAX, PER_ADMIN_WINDOW_MS)) {
       res.status(429).json({ error: 'محاولات كثيرة. استنى شوية وجرب تاني.' }); return;
@@ -167,11 +201,20 @@ module.exports = async (req, res) => {
     const q = String(body.q || '').trim().slice(0, 400);
     if (q.length < 2) { res.status(400).json({ error: 'اكتب سؤال أطول شوية.' }); return; }
 
+    // الأدمن المحدود: أي سؤال مالي بيترفض هنا قبل ما يستهلك أي حاجة
+    if (limited && MONEY_RE.test(q)) {
+      res.status(200).json({
+        answer: 'الأرقام المالية والإحصائيات مش متاحة للأدمن المحدود.',
+        panel_id: null, element_id: null, ai: false, limited: true,
+      });
+      return;
+    }
+
     const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
     if (!key) { res.status(503).json({ error: 'مفتاح الذكاء الاصطناعي مش متظبط على السيرفر.' }); return; }
 
     const safeQ = redact(q);
-    const out = await askGemini(key, safeQ);
+    const out = await askGemini(key, safeQ, limited);
     if (!out) { res.status(502).json({ error: 'الذكاء الاصطناعي مش راد دلوقتي. جرب أمر مباشر زي «افتح الطلاب».' }); return; }
 
     res.status(200).json({ ...out, ai: true });

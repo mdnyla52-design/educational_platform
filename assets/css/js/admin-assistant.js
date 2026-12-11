@@ -342,12 +342,30 @@
   }
 
   /* ============================ 4) سجل الشاشات ============================ */
+  // الأدمن المحدود: نشيل شاشات الإحصائيات والأرشيف وطباعة الكروت من السجل نفسه
+  function filterRegistryForLimited(data) {
+    var blocked = { stats: 1, archive: 1 };
+    var pages = (data.pages || []).map(function (p) {
+      var copy = {};
+      for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) copy[k] = p[k];
+      copy.screens = (p.screens || []).filter(function (sc) { return !blocked[sc.panel]; });
+      return copy;
+    });
+    var links = (data.links || []).filter(function (l) { return String(l.path || '').indexOf('cards-print') === -1; });
+    var out = {};
+    for (var k2 in data) if (Object.prototype.hasOwnProperty.call(data, k2)) out[k2] = data[k2];
+    out.pages = pages;
+    out.links = links;
+    return out;
+  }
+
   function loadRegistry() {
     if (state.registry) return Promise.resolve(state.registry);
     return fetch(REGISTRY_URL, { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error('registry ' + r.status); return r.json(); })
       .then(function (data) {
         if (!data || !data.pages) throw new Error('registry empty');
+        if (window.isLimitedAdmin && window.isLimitedAdmin()) data = filterRegistryForLimited(data);
         state.registry = data;
         state.index = buildIndex(data);
         return data;
@@ -589,15 +607,28 @@
     });
   }
 
+  // كلمات أي سؤال مالي: للأدمن المحدود بنرد محليًا قبل أي حاجة تانية
+  var MONEY_WORDS = /(فلوس|مبلغ|مدفوع|مدفوعات|دفعت|إيراد|ايراد|إيرادات|ايرادات|سعر|أسعار|اسعار|بكام|بكم|تكلفة|كوبون|كوبونات|خصم|خصومات|كارت|كروت|كارنيه|إجمالي|اجمالي|حصيلة|تحصيل|قيمة|قيم|ميزانية|دخل|أرباح|ارباح|فاتورة|فواتير|إيصال|ايصال|إيصالات|ايسالات)/i;
+
   function runIntent(it, rawText) {
+    if (window.isLimitedAdmin && window.isLimitedAdmin() && MONEY_WORDS.test(String(rawText || ''))) {
+      addMsg('bot', 'الأرقام المالية مش متاحة للأدمن المحدود.');
+      return;
+    }
     if (it.type === 'say') { addMsg('bot', it.text); return; }
     if (it.type === 'open') {
-      addMsg('bot', it.text);
-      openScreen(it.panel, it.element || null);
+      var opened = openScreen(it.panel, it.element || null);
+      addMsg('bot', opened ? it.text : 'الشاشة دي مش متاحة للأدمن المحدود.');
       return;
     }
     if (it.type === 'clarify') { addMsg('bot', it.text, it.suggestions); return; }
     if (it.type === 'count') { runCount(it); return; }
+    // الأدمن المحدود: شاشة الإحصائيات والأرشيف مقفولة، بنرد محليًا من غير أي استهلاك
+    if (window.isLimitedAdmin && window.isLimitedAdmin() &&
+        /إحصائيات|احصائيات|الإحصاء|الاحصاء|أرشيف|ارشيف|الأرشيف/.test(rawText)) {
+      addMsg('bot', 'شاشة الإحصائيات والأرشيف مش متاحة للأدمن المحدود.');
+      return;
+    }
     askAI(it, rawText);
   }
 
