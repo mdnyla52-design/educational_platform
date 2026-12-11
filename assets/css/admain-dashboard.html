@@ -1714,12 +1714,14 @@ async function loadDashboardStats() {
     try {
         const limited = window.isLimitedAdmin && window.isLimitedAdmin();
         // الأدمن المحدود مش بيقرا جداول فيها فلوس مباشرة، فالعدد بيتجاب من الدوال المخصصة
+        const pendingTableQ = _supabase.from('subscription_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending');
         const pendingQ = limited
-            ? _supabase.rpc('admin_pending_requests').then(r => ({ count: (r.data || []).length }))
-            : _supabase.from('subscription_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending');
+            ? _supabase.rpc('admin_pending_requests').then(r => (r.error ? pendingTableQ : { count: (r.data || []).length }))
+            : pendingTableQ;
+        const codesTableQ = _supabase.from('center_codes').select('*', { count: 'exact', head: true }).eq('is_used', false);
         const codesQ = limited
-            ? _supabase.rpc('admin_unused_codes_count').then(r => ({ count: Number(r.data) || 0 }))
-            : _supabase.from('center_codes').select('*', { count: 'exact', head: true }).eq('is_used', false);
+            ? _supabase.rpc('admin_unused_codes_count').then(r => (r.error ? codesTableQ : { count: Number(r.data) || 0 }))
+            : codesTableQ;
         const [{ count: studentsCount }, { count: pendingCount }, { count: coursesCount }, { count: codesCount }, { count: adminsCount }] = await Promise.all([
             _supabase.from('profiles').select('*', { count: 'exact', head: true }),
             pendingQ,
@@ -3222,7 +3224,21 @@ async function loadPendingSubscriptions() {
     tbody.innerHTML = `<tr><td colspan="5" class="text-center p-6 text-gray-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري جلب الطلبات المعلقة...</td></tr>`;
 
     try {
-        const { data: requests, error } = await _supabase.rpc('admin_pending_requests');
+        let { data: requests, error } = await _supabase.rpc('admin_pending_requests');
+        if (error) {
+            // نسخة احتياطية لو الدالة لسه مش منشورة على السيرفر
+            const alt = await _supabase.from('subscription_requests')
+                .select('*, profiles(full_name, student_code), courses(title)')
+                .eq('status', 'pending').order('created_at', { ascending: false });
+            if (alt.error) throw alt.error;
+            requests = (alt.data || []).map(r => ({
+                ...r,
+                student_name: r.profiles ? r.profiles.full_name : null,
+                student_code: r.profiles ? r.profiles.student_code : null,
+                course_title: r.courses ? r.courses.title : null
+            }));
+            error = null;
+        }
 
         if (error) throw error;
 
@@ -3658,7 +3674,14 @@ async function fetchCouponsList() {
     tbody.innerHTML = `<tr><td colspan="5" class="text-center p-6 text-gray-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الكروت...</td></tr>`;
 
     try {
-        const { data: codes, error } = await _supabase.rpc('admin_center_codes');
+        let { data: codes, error } = await _supabase.rpc('admin_center_codes_list');
+        if (error) {
+            const alt = await _supabase.from('center_codes')
+                .select('*, courses(title)').order('created_at', { ascending: false }).limit(100);
+            if (alt.error) throw alt.error;
+            codes = (alt.data || []).map(c => ({ ...c, course_title: c.courses ? c.courses.title : null }));
+            error = null;
+        }
 
         if (error) throw error;
 
@@ -3737,7 +3760,7 @@ async function handleGenerateCoupon() {
 
 async function exportCouponsToTXT() {
     try {
-        const { data: codes } = await _supabase.rpc('admin_center_codes');
+        const { data: codes } = await _supabase.rpc('admin_center_codes_list');
         const unused = (codes || []).filter(c => !c.is_used);
         if (unused.length === 0) {
             showNotification('لا توجد أكواد غير مستخدمة للتصدير', 'amber');
@@ -3912,9 +3935,13 @@ async function fetchAdminsList() {
     tbody.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-gray-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الأدمن...</td></tr>`;
 
     try {
-        const { data: adminsData, error: adminsError } = await _supabase
+        let { data: adminsData, error: adminsError } = await _supabase
             .from('admins')
             .select('id, admin_type');
+        if (adminsError) {
+            const alt = await _supabase.from('admins').select('id');
+            adminsData = alt.data; adminsError = alt.error;
+        }
 
         if (adminsError) throw adminsError;
 
@@ -3955,14 +3982,14 @@ async function fetchAdminsList() {
                     ${isLimitedAdmin() ? '' : `<button onclick="changeAdminType('${a.id}', '${a.admin_type}')" class="block mt-1.5 mx-auto text-[10px] font-bold text-purple-700 hover:underline">تغيير النوع</button>`}
                 </td>
                 <td class="p-4 text-center">
-                    <button onclick="setAdminPassword('${a.id}')" class="bg-slate-100 text-slate-700 hover:bg-slate-800 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-slate-200 active:scale-95">
+                    ${(isLimitedAdmin() && a.admin_type !== 'limited') ? '<span class="text-[10px] font-bold text-gray-400">—</span>' : `<button onclick="setAdminPassword('${a.id}')" class="bg-slate-100 text-slate-700 hover:bg-slate-800 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-slate-200 active:scale-95">
                         <i class="fa-solid fa-key"></i> تغيير الباسورد
-                    </button>
+                    </button>`}
                 </td>
                 <td class="p-4 text-center">
-                    <button onclick="removeAdmin('${a.id}')" class="bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-red-200 active:scale-95">
+                    ${(isLimitedAdmin() && a.admin_type !== 'limited') ? '<span class="text-[10px] font-bold text-gray-400">—</span>' : `<button onclick="removeAdmin('${a.id}')" class="bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-red-200 active:scale-95">
                         <i class="fa-solid fa-user-minus"></i> إلغاء الصلاحية
-                    </button>
+                    </button>`}
                 </td>
             </tr>
         `).join('');
@@ -4056,14 +4083,20 @@ async function createNewAdmin(e) {
     const btn = document.getElementById('newAdminBtn');
     btn.disabled = true;
     try {
-        await callManageAdmin({
+        const wantedType = isLimitedAdmin() ? 'limited' : ((document.getElementById('newAdminType') || {}).value || 'full');
+        const created = await callManageAdmin({
             action: 'create',
             full_name: document.getElementById('newAdminName').value,
             phone: document.getElementById('newAdminPhone').value,
             email: document.getElementById('newAdminEmail').value,
             password: document.getElementById('newAdminPassword').value,
-            admin_type: isLimitedAdmin() ? 'limited' : ((document.getElementById('newAdminType') || {}).value || 'full')
+            admin_type: wantedType
         });
+        // الحساب بيتعمل "محدود" افتراضيًا على السيرفر؛ لو المطلوب كامل بنرفعه هنا
+        if (wantedType === 'full' && created && created.id) {
+            const up = await _supabase.from('admins').update({ admin_type: 'full' }).eq('id', created.id);
+            if (up.error) showNotification('الأدمن اتعمل، لكن نوعه فضل "محدود". غيّره من القائمة.', 'amber');
+        }
         showNotification('تم إنشاء الأدمن. يقدر يسجل دخول دلوقتي. 👑', 'success');
         e.target.reset();
         fetchAdminsList();
