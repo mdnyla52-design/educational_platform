@@ -635,7 +635,7 @@
   function askAI(it, rawText) {
     var q = aiQuota();
     if (q.left <= 0) {
-      addMsg('bot', 'وصلت لحد الأسئلة الحرة النهاردة (' + AI_DAILY_LIMIT + '). جرّب صيغة تانية أو أمر مباشر زي «افتح الطلاب».');
+      fallbackClarify(it, 'وصلت لحد الأسئلة الحرة النهاردة (' + AI_DAILY_LIMIT + ').');
       return;
     }
     var client = sbClient();
@@ -659,7 +659,7 @@
     }).then(function (r) {
       showTyping(false);
       if (r.status === 404 || r.status === 503) { fallbackClarify(it, 'الأسئلة الحرة لسه مش متفعلة (إعداد المفتاح على السيرفر ناقص).'); return; }
-      if (r.status === 429) { addMsg('bot', 'محاولات كتير على الأسئلة الحرة. استنى شوية وجرّب تاني، أو استخدم أمر مباشر زي «افتح الطلاب».'); return; }
+      if (r.status === 429) { fallbackClarify(it, 'الأسئلة الحرة مش متاحة دلوقتي (محاولات كتير)، استنى شوية وجرّب تاني.'); return; }
       if (r.status === 401 || r.status === 403) { addMsg('bot', 'مش قادر أتحقق من صلاحية الأدمن. سجّل خروج ودخول تاني وجرّب.'); return; }
       if (!r.ok || !r.data || !r.data.answer) { fallbackClarify(it, 'السؤال ده مش من شغل اللوحة.'); return; }
       q.bump();
