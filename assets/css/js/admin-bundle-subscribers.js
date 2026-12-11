@@ -232,9 +232,10 @@
         '<div style="font-size:10px;font-weight:800;color:#94a3b8">' + E(label) + '</div>' +
         '<div style="font-size:15px;font-weight:900;color:' + (cls || '#0f172a') + '">' + val + '</div></div>';
     }
-    var thead = '<tr>' + C.map(function (c) {
+    var stickyTh = 'position:sticky;right:0;top:0;z-index:3;background:#0f172a;box-shadow:-6px 0 8px -6px rgba(15,23,42,.35)';
+    var thead = '<tr><th style="padding:8px 10px;font-size:11px;background:#0f172a;color:#fcd34d;white-space:nowrap;' + stickyTh + '">واتساب ولي الأمر</th>' + C.map(function (c) {
       return '<th style="padding:8px 10px;text-align:right;font-size:11px;white-space:nowrap;background:#0f172a;color:#fcd34d">' + E(c.h) + '</th>';
-    }).join('') + '<th style="padding:8px 10px;font-size:11px;background:#0f172a;color:#fcd34d;white-space:nowrap">واتساب ولي الأمر</th></tr>';
+    }).join('') + '</tr>';
 
     var tbody = rows.length ? rows.map(function (r) {
       var href = waHref(r, b);
@@ -242,7 +243,8 @@
         ? '<a href="' + E(href) + '" target="_blank" rel="noopener" style="display:inline-block;background:#16a34a;color:#fff;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:900;text-decoration:none;white-space:nowrap">واتساب</a>'
         : '<span title="رقم ولي الأمر غير صالح أو غير مسجل" style="display:inline-block;background:#f1f5f9;color:#94a3b8;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:900;white-space:nowrap">لا يوجد رقم</span>';
       var pend = r.reqStatus !== 'approved';
-      return '<tr style="' + (pend ? 'background:#fffbeb;' : '') + '">' + C.map(function (c, i) {
+      var stickyTd = 'position:sticky;right:0;z-index:1;background:' + (pend ? '#fffbeb' : '#fff') + ';box-shadow:-6px 0 8px -6px rgba(15,23,42,.18)';
+      return '<tr style="' + (pend ? 'background:#fffbeb;' : '') + '"><td style="padding:7px 10px;border-bottom:1px solid #f1f5f9;' + stickyTd + '">' + wa + '</td>' + C.map(function (c, i) {
         var v = c.g(r);
         var cell = E(v);
         if (i === 19 && !pend) {
@@ -255,7 +257,7 @@
         if (i === 0 && pend) cell = E(v) + ' <span style="background:#fef3c7;color:#92400e;border-radius:8px;padding:1px 6px;font-size:10px;font-weight:900">معلق</span>';
         var title = (i === 26 && v && v !== '—') ? ' title="' + E(v) + '"' : '';
         return '<td' + title + ' style="padding:7px 10px;font-size:11px;border-bottom:1px solid #f1f5f9;white-space:nowrap;' + (i === 26 ? 'max-width:320px;overflow:hidden;text-overflow:ellipsis;' : '') + '">' + cell + '</td>';
-      }).join('') + '<td style="padding:7px 10px;border-bottom:1px solid #f1f5f9">' + wa + '</td></tr>';
+      }).join('') + '</tr>';
     }).join('') : '<tr><td colspan="' + (C.length + 1) + '" style="padding:26px;text-align:center;color:#94a3b8;font-weight:800;font-size:12px">لا يوجد مشتركين مطابقين.</td></tr>';
 
     document.getElementById('bsubs-body').innerHTML =
