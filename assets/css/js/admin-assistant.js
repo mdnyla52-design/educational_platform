@@ -1,25 +1,35 @@
 /* ==========================================================================
-   مساعد لوحة التحكم (نسخة تجريبية - صفحة الأدمن فقط)
+   مساعد لوحة التحكم — منصة العلم والإيمان (صفحة الأدمن فقط)
    - كل شاشة أو زرار بيجي من سجل الشاشات: js/admin-assistant-screens.json
    - المساعد ممنوع يتنقل أو يعمل highlight على أي عنصر مش موجود في السجل
-   - الأوامر الشائعة بتتحل محليًا من غير أي استدعاء AI (بدون تكلفة)
-   - الأسئلة الحرة بتروح لـ Supabase Edge Function (admin-assistant) ومفتاح Gemini على السيرفر فقط
+   - الأوامر والأسئلة الشائعة (تنقل / أرقام / شرح خطوات) بتتحل محليًا من غير أي AI
+   - لو مش متأكد: بيقول "مش فاهم قصدك" ويقترح أقرب اختيارين — مفيش تخمين
+   - الأسئلة الحرة اللي مالهاش أي علاقة باللوحة بتروح لـ /api/assistant (Gemini) لو المفتاح متظبط
    ========================================================================== */
 (function () {
   'use strict';
   if (window.__AA_LOADED) return;
   window.__AA_LOADED = true;
 
-  var REGISTRY_URL = '/js/admin-assistant-screens.json?v=1';
-  var FN_URL = '/api/assistant';   // Vercel serverless: مفتاح Gemini على السيرفر فقط
-  var AI_DAILY_LIMIT = 40;      // حد محلي في المتصفح فوق حد السيرفر
+  var REGISTRY_URL = '/js/admin-assistant-screens.json?v=2';
+  var FN_URL = '/api/assistant';
+  var AI_DAILY_LIMIT = 40;
   var HIGHLIGHT_MS = 5000;
+
+  /* عتبات القرار: واثق / محتاج توضيح / مفيش علاقة */
+  var ACT = 0.72;     // أقل درجة نقبلها كإجابة واثقة
+  var MARGIN = 0.10;  // لازم تكسب أقرب منافس بفرق واضح
+  var WEAK = 0.34;    // فوق كده فيه احتمال بس مش كفاية → نسأل
 
   var state = { registry: null, index: null, open: false, busy: false, mounted: false };
 
-  /* ------------------------------ أدوات نصية ------------------------------ */
+  /* ============================ 1) أدوات نصية ============================ */
   function norm(s) {
-    return String(s || '')
+    return String(s == null ? '' : s)
+      .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (d) {
+        var c = d.charCodeAt(0);
+        return String(c >= 0x06F0 ? c - 0x06F0 : c - 0x0660);
+      })
       .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
       .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
       .replace(/\u0649/g, '\u064A')
@@ -32,65 +42,306 @@
       .toLowerCase();
   }
 
+  /* أشكال الكلمة: بنشيل "ال" و"لل" و"بال" ... علشان "الأكواد" و"للأكواد" و"أكواد" تتطابق */
+  var PREFIXES = ['وبال', 'وكال', 'وفال', 'وال', 'بال', 'كال', 'فال', 'لل', 'ال', 'و', 'ف', 'ب', 'ل'];
+  function forms(w) {
+    var out = {};
+    out[w] = 1;
+    for (var i = 0; i < PREFIXES.length; i++) {
+      var p = PREFIXES[i];
+      var need = p.length >= 2 ? 2 : 3; // "للصف" → "صف" لازم تتشال
+      if (w.length - p.length >= need && w.indexOf(p) === 0) out[w.slice(p.length)] = 1;
+    }
+    return Object.keys(out);
+  }
+  function intersects(a, b) {
+    for (var i = 0; i < a.length; i++) if (b.indexOf(a[i]) >= 0) return true;
+    return false;
+  }
+
   var STOP = {};
-  ('افتح افتحلي افتحلى روح روحني روحلى وريني وريه فين مكان ازاي ازاى ايه من في على الى عايز عاوز ابغى ممكن لو سمحت يا برجاء دلوقتي دلوقتى بتاع بتاعه اللي انت انا هو هي ادخل ادخلني ظهر ظهرلي جوه جوه help please show open go where the a an is').split(' ').forEach(function (w) { STOP[w] = 1; });
+  ('افتح افتحلي افتحلى افتحلنا وريني وريه وريها وديني ودينا فين مكان ازاي ازاى ايه من في على الى عايز عاوز عايزه عايزين عايزة ابغى ممكن لو سمحت يا برجاء مين دلوقتي دلوقتى بتاع بتاعه بتاعته اللي انت انا احنا هو هي هما ادخل ادخلني ظهر ظهرلي جوه و او لكن كمان يعني شويه حابب اقدر تقدر تقولي قوللي اعمل اعملي اضيف اضف ازود خلي خليك بقي بقى طيب ماشي تمام اوكي اوكيه نفسي اشوف شوف نشوف شوفلي عرض اعرض اظهر بين قايمه قائمة كل جميع موجود موجوده متاح متاحه جديده القديم القديمه كذا برضو تاني تانيين حاجه حاجات دلوقت help please show open go where the a an is the me you i').split(/\s+/).forEach(function (w) { if (w) STOP[norm(w)] = 1; });
 
   function tokens(s) {
-    return norm(s).split(' ').filter(function (t) { return t && !STOP[t]; });
+    return norm(s).split(' ').filter(function (t) { return t && !STOP[t]; }).map(forms);
   }
 
-  function scoreAliases(qNorm, qTokens, aliases) {
-    var best = 0;
-    (aliases || []).forEach(function (alias) {
-      var an = norm(alias);
-      if (!an) return;
-      if (an === qNorm) { best = Math.max(best, 130); return; }
-      var at = an.split(' ').filter(Boolean);
-      if (qNorm.indexOf(an) >= 0) { best = Math.max(best, 55 + at.length * 4 + Math.min(an.length, 12)); return; }
-      var hit = at.filter(function (t) { return qTokens.indexOf(t) >= 0; }).length;
-      if (hit) best = Math.max(best, 20 + hit * 16 - (at.length - hit) * 5);
-    });
-    return best;
-  }
-
-  /* ------------------------------ سجل الشاشات ------------------------------ */
+  /* ============================ 2) المطابقة ============================ */
   function buildIndex(registry) {
     var idx = [];
     (registry.pages || []).forEach(function (page) {
       (page.screens || []).forEach(function (screen) {
         idx.push({
-          kind: 'screen', page: page.id, panel: screen.panel, screenId: screen.id,
-          name: screen.name, desc: screen.desc || '',
-          aliases: [screen.name].concat(screen.aliases || [])
+          kind: 'screen', panel: screen.panel, name: screen.name,
+          aliases: [screen.name].concat(screen.aliases || []),
+          steps: screen.steps || [], desc: screen.desc || ''
         });
         (screen.elements || []).forEach(function (el) {
           idx.push({
-            kind: 'element', page: page.id, panel: screen.panel, screenId: screen.id,
-            elementId: el.id, name: el.name, selector: el.selector,
-            aliases: [el.name].concat(el.aliases || []).concat([screen.name])
+            kind: 'element', panel: screen.panel, element: el.id, name: el.name, selector: el.selector,
+            aliases: [el.name].concat(el.aliases || [])
           });
         });
       });
     });
+    (registry.links || []).forEach(function (l) {
+      idx.push({ kind: 'link', path: l.path, name: l.name, aliases: [l.name].concat(l.aliases || []) });
+    });
+    var known = {};
+    idx.forEach(function (c) {
+      (c.aliases || []).forEach(function (a) {
+        norm(a).split(' ').filter(Boolean).forEach(function (t) { forms(t).forEach(function (f) { known[f] = 1; }); });
+      });
+    });
+    /* كلمات الصفوف والترم بتتستخدم في الأسئلة من غير ما تكون أسماء شاشات */
+    'صف مرحله ترم اول اولي تاني تالته ثالث ثاني اعدادي ثانوي ابتدائي 1 2 3'.split(' ').forEach(function (w) {
+      if (w) forms(norm(w)).forEach(function (f) { known[f] = 1; });
+    });
+    idx.knownForms = Object.keys(known);
     return idx;
   }
 
-  function screenOf(panelId) {
-    var out = null;
-    (state.registry.pages || []).forEach(function (p) {
-      (p.screens || []).forEach(function (s) { if (s.panel === panelId) out = s; });
+  var LINK_WORD = /(صفحه|صفحة|رابط|لينك|لينك الصفحه)/;
+
+  /* بترجع درجة التطابق + عدد كلمات السؤال اللي التطابق ده فسّرها */
+  function aliasMatch(qn, qTok, alias) {
+    var an = norm(alias);
+    if (!an) return { s: 0, hit: 0 };
+    if (an === qn) return { s: 1, hit: qTok.length };
+    if (an.length >= 4 && (' ' + qn + ' ').indexOf(' ' + an + ' ') >= 0) {
+      var hits0 = 0;
+      an.split(' ').filter(Boolean).forEach(function (t) {
+        var f = forms(t);
+        for (var j = 0; j < qTok.length; j++) { if (intersects(qTok[j], f)) { hits0++; break; } }
+      });
+      /* كل ما العبارة تغطي كلام أكتر من السؤال، كل ما هي أدق (زرار "فلتر الصف في الطلاب" أدق من تبويب "الطلاب") */
+      var cover = qTok.length ? hits0 / qTok.length : 1;
+      return { s: Math.min(0.95, 0.85 + 0.10 * cover), hit: hits0 };
+    }
+    var at = an.split(' ').filter(Boolean);
+    var hit = 0;
+    for (var i = 0; i < at.length; i++) {
+      var f = forms(at[i]);
+      for (var j = 0; j < qTok.length; j++) { if (intersects(qTok[j], f)) { hit++; break; } }
+    }
+    if (!hit) return { s: 0, hit: 0 };
+    var cov = hit / at.length;
+    if (cov === 1) return { s: at.length >= 2 ? 0.84 : 0.78, hit: hit };
+    if (cov >= 0.5) return { s: 0.45 + 0.2 * cov, hit: hit };
+    return { s: 0.15, hit: hit };
+  }
+
+  function candidateScore(qn, qTok, c) {
+    var best = 0, bestHit = 0;
+    var al = c.aliases || [];
+    for (var i = 0; i < al.length; i++) {
+      var m = aliasMatch(qn, qTok, al[i]);
+      if (m.s > best) { best = m.s; bestHit = m.hit; }
+    }
+    if (!best) return null;
+    var s = best;
+    if (c.kind === 'screen') s += 0.04;
+    else if (c.kind === 'element') s += (best >= 0.9 ? 0.03 : -0.03); // عبارة كاملة للزرار = أدق من التبويب
+    else {
+      s -= 0.02;
+      if (LINK_WORD.test(qn)) s += 0.10; // "فين صفحة كذا" → صفحة مش تبويب
+    }
+    return { s: Math.max(0, Math.min(1, s)), hit: bestHit };
+  }
+
+  function rank(qn, qTok) {
+    var out = [];
+    (state.index || []).forEach(function (c) {
+      var r = candidateScore(qn, qTok, c);
+      if (r && r.s > 0) out.push({ c: c, s: r.s, hit: r.hit });
     });
+    out.sort(function (a, b) { return b.s - a.s; });
     return out;
   }
 
+  function screenName(panelId) {
+    var found = null;
+    (state.registry.pages || []).forEach(function (p) {
+      (p.screens || []).forEach(function (s) { if (s.panel === panelId) found = s; });
+    });
+    return found ? found : null;
+  }
+
   function selectorFor(panelId, elementId) {
-    var s = screenOf(panelId);
+    var s = screenName(panelId);
     if (!s) return null;
     var found = null;
     (s.elements || []).forEach(function (e) { if (e.id === elementId) found = e.selector; });
     return found;
   }
 
+  /* ---------- كلمات السؤال ---------- */
+  var GREET = /^(السلام عليكم|السلام|سلام|هاي|هلا|اهلا|ازيك|صباح الخير|مساء الخير|hello|hi)( |$)/;
+  var IDENT = /(انت مين|مين انت|اسمك|بتعمل ايه|بتعرف تعمل ايه|تقدر تعمل ايه|مساعدة|مساعده|help)/;
+  var HOWTO = /(ازاي|ازاى|كيف|طريقه|طريقة|خطوات|خطوه|خطوة|بتتعمل|بتعمل ايه|ازود|اضيف|اضف)/;
+
+  var METRICS = [
+    { id: 'pending', re: /(طلب اشتراك|طلبات اشتراك|طلبات|معلق|معلقه|مستني|مستنيه|فواتير|مدفوعات|تفعيل)/, label: 'طلب اشتراك مستني الموافقة' },
+    { id: 'students', re: /(طالب|طلاب|طلبه|طالبه|مسجل|مسجلين|حساب)/, label: 'طالب مسجل على المنصة' },
+    { id: 'courses', re: /(كورس|كورسات|محاضره|محاضرات|دورات)/, label: 'كورس على المنصة' },
+    { id: 'codes', re: /(كود|اكواد|كرت|كروت|كوبون)/, label: 'كود متاح للبيع' },
+    { id: 'admins', re: /(ادمن|مشرف|مشرفين|مسوول)/, label: 'أدمن' }
+  ];
+
+  var STAGES = [
+    ['الصف الأول الإعدادي', /(اول|الاول|اولي|اولى|1).*(اعدادي|اعدادى)/],
+    ['الصف الثاني الإعدادي', /(تاني|الثاني|تانيه|تانية|2).*(اعدادي|اعدادى)/],
+    ['الصف الثالث الإعدادي', /(تالت|الثالث|تالته|تالته|3).*(اعدادي|اعدادى)/],
+    ['الصف الأول الثانوي', /(اول|الاول|اولي|اولى|1).*(ثانوي|ثانوى)/],
+    ['الصف الثاني الثانوي', /(تاني|الثاني|تانيه|تانية|2).*(ثانوي|ثانوى)/],
+    ['الصف الثالث الثانوي', /(تالت|الثالث|تالته|3).*(ثانوي|ثانوى)/]
+  ];
+
+  function wantsCount(qn) {
+    if (qn.indexOf('قد ايه') >= 0) return true;
+    var t = qn.split(' ');
+    return t.indexOf('كام') >= 0 || t.indexOf('كم') >= 0 || t.indexOf('عدد') >= 0 ||
+      t.indexOf('اجمالي') >= 0 || t.indexOf('اجمالى') >= 0 || t.indexOf('مجموع') >= 0;
+  }
+
+  function metricOf(qn) {
+    for (var i = 0; i < METRICS.length; i++) { if (METRICS[i].re.test(qn)) return METRICS[i]; }
+    return null;
+  }
+
+  function stageOf(qn) {
+    for (var i = 0; i < STAGES.length; i++) { if (STAGES[i][1].test(qn)) return STAGES[i][0]; }
+    return null;
+  }
+
+  /* ---------- أقرب اختيارين للتوضيح ---------- */
+  function suggestionsFrom(scored) {
+    var out = [], seen = {};
+    for (var i = 0; i < scored.length && out.length < 2; i++) {
+      var c = scored[i].c;
+      var key = c.kind === 'link' ? 'link:' + c.path : 'panel:' + c.panel;
+      if (seen[key]) continue;
+      seen[key] = 1;
+      if (c.kind === 'link') out.push({ label: c.name, send: 'افتح ' + c.name });
+      else out.push({ label: screenName(c.panel) ? screenName(c.panel).name : c.name, send: 'افتح ' + (screenName(c.panel) ? screenName(c.panel).name : c.name) });
+    }
+    return out;
+  }
+
+  /* ============================ 3) فهم السؤال ============================ */
+  function resolveText(registry, text) {
+    var raw = String(text == null ? '' : text).trim();
+    var qn = norm(raw);
+    var qTok = tokens(raw);
+
+    if (!qn) return { type: 'say', text: 'اكتب سؤالك أو أمرك وأنا أنفذه.' };
+
+    if (GREET.test(qn) && qn.split(' ').length <= 4) {
+      return { type: 'say', text: 'أهلاً يا مستر 👋 قوللي عايز تروح فين في لوحة التحكم، أو اسألني على رقم، وأنا أجاوبك من اللوحة نفسها.' };
+    }
+    if (IDENT.test(qn) && !wantsCount(qn)) {
+      return { type: 'say', text: 'أنا مساعد لوحة التحكم. بفتحلك أي تبويب (الطلاب، الأكواد، التنبيهات، الإحصائيات، المنافسة، الركن، المشاهدة، البث)، أعلّم على الزرار اللي محتاجه، أقولك خطوات أي شاشة، وأجيب أرقام اللوحة (طلاب، طلبات، كورسات، أكواد، أدمن).' };
+    }
+
+    /* (أ) أسئلة الأرقام */
+    if (wantsCount(qn)) {
+      var metric = metricOf(qn);
+      var stage = stageOf(qn);
+      if (metric) {
+        if (stage && (metric.id === 'students')) return { type: 'count', metric: 'students', stage: stage };
+        if (stage && metric.id !== 'students') {
+          /* "كام كورس في الصف الثالث" → الرقم مش في اللوحة، بنقول بصراحة */
+          return {
+            type: 'say',
+            text: 'عدد ' + metric.label.replace(' على المنصة', '') + ' في صف معين مش ظاهر في اللوحة. الأرقام بالصف في تبويب الإحصائيات (قسم الطلاب).'
+          };
+        }
+        if (/(باقه|باقة|باكدج)/.test(qn)) {
+          return {
+            type: 'open', panel: 'offers',
+            text: 'عدد الطلاب في باقة معينة مش في اللوحة، بس الباقات وأسعارها وخصوماتها في تبويب الخصومات والباقات — فتحتهولك.'
+          };
+        }
+        if (/(كورس معين|كورس محدد|محاضرة معينة)/.test(qn)) {
+          return { type: 'say', text: 'عدد الطلاب في كورس معين مش في اللوحة. افتح تبويب الطلاب وفلتر بالكورس، أو شوف قسم الاشتراكات في الإحصائيات.' };
+        }
+        return { type: 'count', metric: metric.id };
+      }
+      if (stage) return { type: 'count', metric: 'students', stage: stage };
+      return {
+        type: 'clarify',
+        text: 'مش فاهم تقصد عدد إيه بالظبط. الأرقام اللي عندي: عدد الطلاب، طلبات الاشتراك المعلقة، الكورسات، الأكواد المتاحة، والأدمن.',
+        suggestions: [{ label: 'كام طالب مسجل', send: 'كام طالب مسجل' }, { label: 'كام كود متاح', send: 'كام كود متاح' }]
+      };
+    }
+
+    /* (ب) مطابقة الشاشات والزراير */
+    var scored = rank(qn, qTok);
+    var top = scored[0] || null;
+    var second = null;
+    if (top) {
+      for (var i = 1; i < scored.length; i++) {
+        var c2 = scored[i].c;
+        var sameTarget = (top.c.kind === 'link')
+          ? (c2.kind === 'link' && c2.path === top.c.path)
+          : (c2.kind !== 'link' && c2.panel === top.c.panel);
+        if (!sameTarget) { second = scored[i]; break; }
+      }
+    }
+    var conf = top ? top.s : 0;
+    var gap = second ? conf - second.s : 1;
+    var moreExplained = !!top && top.hit > (second ? second.hit : 0);
+    var sure = !!top && (conf >= 0.95 || (conf >= ACT && (gap >= MARGIN || (moreExplained && gap >= 0.04))));
+
+    /* لو نص السؤال فيه كلام السجل ميعرفهوش (زي "بايثون" أو "بوست") يبقى التطابق مش كفاية */
+    if (sure && conf < 0.95 && qTok.length >= 2) {
+      var known = (state.index && state.index.knownForms) || [];
+      var unknown = 0;
+      qTok.forEach(function (t) { if (!intersects(t, known)) unknown++; });
+      if (unknown / qTok.length > 0.5) sure = false;
+    }
+
+    if (!sure && conf >= WEAK) {
+      var sugg = suggestionsFrom(scored);
+      var q = sugg.length === 2
+        ? 'تقصد «' + sugg[0].label + '» ولا «' + sugg[1].label + '»؟'
+        : 'تقدر تقولي أقرب حاجة من اللي في اللوحة؟';
+      return { type: 'clarify', text: 'مش فاهم قصدك بالظبط. ' + q, suggestions: sugg };
+    }
+
+    if (sure) {
+      if (top.c.kind === 'link') {
+        return { type: 'say', text: top.c.name + ' على المسار ' + top.c.path + ' — تقدر تفتحه في تاب جديد. أنا تنقلي جوه لوحة التحكم بس.' };
+      }
+      var scr = screenName(top.c.panel);
+      var scrName = scr ? scr.name : 'الشاشة';
+
+      /* (ج) "ازاي أعمل كذا" → خطوات الشاشة (حتى لو المطابقة كانت على زرار جواها) */
+      var stepsScreen = top.c.kind === 'screen' ? top.c : scr;
+      if (HOWTO.test(qn) && stepsScreen && (stepsScreen.steps || []).length) {
+        var lines = stepsScreen.steps.map(function (s, i) { return (i + 1) + ') ' + s; }).join('\n');
+        var elNote = top.c.kind === 'element' ? '\n(الزرار اللي محتاجه: ' + top.c.name + ')' : '';
+        return { type: 'open', panel: top.c.panel, element: top.c.kind === 'element' ? top.c.element : null, text: scrName + ':\n' + lines + elNote };
+      }
+
+      if (top.c.kind === 'element') {
+        return { type: 'open', panel: top.c.panel, element: top.c.element, text: 'تمام، فتحت ' + scrName + ' وعلّمت على ' + top.c.name + '.' };
+      }
+      return { type: 'open', panel: top.c.panel, text: 'تمام، فتحت ' + scrName + '.' };
+    }
+
+    /* (د) مفيش علاقة باللوحة → AI لو متاح، وإلا توضيح */
+    var near = suggestionsFrom(scored);
+    return {
+      type: 'ai',
+      text: near.length === 2
+        ? 'مش فاهم قصدك، وأنا مساعد لوحة التحكم بس (بفتح التبويبات وأجيب أرقام اللوحة). تقصد «' + near[0].label + '» ولا «' + near[1].label + '»؟'
+        : 'مش فاهم قصدك، وأنا مساعد لوحة التحكم بس. جرّب مثلًا: «افتح الطلاب» أو «كام طالب مسجل» أو «ازاي أضيف كورس».',
+      suggestions: near
+    };
+  }
+
+  /* ============================ 4) سجل الشاشات ============================ */
   function loadRegistry() {
     if (state.registry) return Promise.resolve(state.registry);
     return fetch(REGISTRY_URL, { cache: 'no-cache' })
@@ -103,106 +354,72 @@
       });
   }
 
-  /* ------------------------------ مطابقة محلية ------------------------------ */
-  var GREET_WORDS = ['السلام عليكم', 'السلام', 'سلام', 'هاي', 'هلا', 'اهلا', 'ازيك', 'صباح الخير', 'مساء الخير', 'hello', 'hi'];
-  var IDENT = /(انت مين|مين انت|اسمك|بتعمل ايه|بتعرف تعمل ايه|تقدر تعمل ايه|مساعدة|مساعده|help)/;
+  /* ============================ 5) أرقام اللوحة ============================ */
+  var COUNTS = {
+    students: { sel: '#stats-students-count', label: 'طالب مسجل على المنصة' },
+    pending: { sel: '#stats-pending-count', label: 'طلب اشتراك مستني الموافقة' },
+    courses: { sel: '#stats-count', label: 'كورس على المنصة' },
+    codes: { sel: '#stats-codes-count', label: 'كود متاح للبيع' },
+    admins: { sel: '#stats-admins-count', label: 'أدمن' }
+  };
 
-  /* ---------- أسئلة بيانات: بتتجاوب من أرقام اللوحة نفسها، بدون AI وبدون مفتاح ---------- */
-  var DATA_NOUNS = [
-    { re: /(طالب|طلاب|طلبه|مسجل|مسجلين)/, el: 'stats-students-count', label: 'طالب مسجل على المنصة' },
-    { re: /(اشتراك|اشتراكات|طلبات|معلق|دفع|فلوس|مدفوع)/, el: 'stats-pending-count', label: 'طلب اشتراك مستني الموافقة' },
-    { re: /(كورس|كورسات|محاضرات|دورات)/, el: 'stats-count', label: 'كورس على المنصة' },
-    { re: /(كود|اكواد|كروت|كرت|سنتر)/, el: 'stats-codes-count', label: 'كود متاح' },
-    { re: /(ادمن|مشرف|مشرفين|مسوول)/, el: 'stats-admins-count', label: 'أدمن' }
-  ];
-  var STAGE_WORDS = /(الصف|المرحله|اعدادي|ثانوي|اولي|تانيه|ثالثه|رابعه|الاول|الثاني|الثالث|الرابع)/;
-
-  function dataAnswer(text) {
-    var q = norm(text);
-    if (!/(كام|كم|عدد|اجمالي|قد ايه)/.test(q)) return null;
-    if (STAGE_WORDS.test(q)) return null; // سؤال بمرحلة معينة → نسيبه للـAI
-    for (var i = 0; i < DATA_NOUNS.length; i++) {
-      if (DATA_NOUNS[i].re.test(q)) {
-        var node = document.getElementById(DATA_NOUNS[i].el);
-        var raw = node ? String(node.innerText || '').trim() : '';
-        var m = raw.match(/[0-9]+/);
-        if (!m) return { text: 'أرقام اللوحة لسه بتتحمل. استنى ثانية وجرّب تاني.' };
-        return { text: 'في ' + m[0] + ' ' + DATA_NOUNS[i].label + '.' };
-      }
-    }
-    return null;
+  function nodeText(node) {
+    if (!node) return '';
+    return String(node.innerText != null ? node.innerText : (node.textContent || ''));
   }
 
-  /* ---------- توجيه: السؤال الطويل أو اللي بينتهي بـ؟ يروح للـAI، والأوامر القصيرة تفضل محلية ---------- */
-  var ASK_PREFIX = /^(امتي|ليه|ليش|ازاي|ايه|مين|هل|ممكن|كام|كم|قد ايه|وقت ايه|هل)/;
-  var WHERE_PREFIX = /^(فين|مكان|روح|افتح|ادخل|انتقل|انقل|وريني|اعرض|اظهر|خدني|وديني)/;
-
-  function shouldAskAI(text) {
-    var raw = String(text || '').trim();
-    var q = norm(raw);
-    var words = q ? q.split(' ').length : 0;
-    var qmark = /[?؟]\s*$/.test(raw);
-    if (ASK_PREFIX.test(q)) return true;
-    if (words > 6) return true;
-    if (qmark && !WHERE_PREFIX.test(q)) return true;
-    return false;
+  function numberIn(sel) {
+    var node = null;
+    try { node = document.querySelector(sel); } catch (e) { node = null; }
+    var m = nodeText(node).match(/[0-9]+/);
+    return m ? Number(m[0]) : null;
   }
 
-  function matchLocal(text) {
-    var q = norm(text);
-    var qt = tokens(text);
-    if (!q) return null;
-
-    var data = dataAnswer(text);
-    if (data) return data;
-
-    var isGreet = GREET_WORDS.some(function (w) { return q.indexOf(norm(w)) === 0; });
-    if (isGreet && qt.length <= 3) {
-      return { text: 'أهلاً يا مستر 👋 قوللي عايز تروح فين في لوحة التحكم وأنا أفتحهالك وأعلّم على الزرار بنفسي.' };
-    }
-    if (IDENT.test(q)) {
-      return { text: 'أنا مساعد لوحة التحكم. بفتحلك أي تبويب في اللوحة (الطلاب، الأكواد، التنبيهات، الإحصائيات، المنافسة، الركن، المشاهدة، البث) وأعلّم على الزرار اللي محتاجه. الأوامر المباشرة بتشتغل من غير أي تكلفة.' };
-    }
-
-    // سؤال حقيقي → يسيب المطابقة المحلية ويروح للـAI
-    if (shouldAskAI(text)) return null;
-
-    var best = null, bestScore = 0;
-    (state.index || []).forEach(function (c) {
-      // الزرار المحدد بيكسب على التبويب لو الاتنين اتطابقوا، لأنه أدق
-      var s = scoreAliases(q, qt, c.aliases) + (c.kind === 'element' ? 18 : 0);
-      if (s > bestScore) { bestScore = s; best = c; }
+  function waitNumber(sel, tries) {
+    return new Promise(function (resolve) {
+      var left = tries;
+      (function tick() {
+        var n = numberIn(sel);
+        if (n != null) return resolve(n);
+        if (left-- <= 0) return resolve(null);
+        setTimeout(tick, 250);
+      })();
     });
+  }
 
-    if (best && bestScore >= (best.kind === 'element' ? 70 : 55)) {
-      var scr = screenOf(best.panel);
-      var scrName = scr ? scr.name : 'الشاشة';
-      var target = best.kind === 'element' ? best.elementId : null;
-      var sel = target ? selectorFor(best.panel, target) : null;
-      var present = false;
-      if (sel) { try { present = !!document.querySelector(sel); } catch (e) { present = false; } }
-      if (target && present) {
-        return { text: 'تمام، فتحت ' + scrName + ' وعلّمت على ' + best.name + '.', panel: best.panel, element: target };
-      }
-      return { text: 'تمام، فتحت ' + scrName + '.', panel: best.panel, element: null };
-    }
+  function stageChips() {
+    try { return document.querySelectorAll('#stage-breakdown-chips button') || []; } catch (e) { return []; }
+  }
 
-    // صفحات تانية في المنصة: بنقول مكانها كنص بس، مفيش تنقل بره لوحة التحكم
-    var links = (state.registry && state.registry.links) || [];
-    for (var i = 0; i < links.length; i++) {
-      if (scoreAliases(q, qt, [links[i].name].concat(links[i].aliases || [])) >= 60) {
-        return { text: links[i].name + ' على المسار ' + links[i].path + ' — تقدر تفتحه في تاب جديد. أنا تنقلي جوه لوحة التحكم بس.' };
-      }
+  function readStageCount(stage) {
+    var chips = stageChips();
+    var want = norm(stage);
+    for (var i = 0; i < chips.length; i++) {
+      var t = nodeText(chips[i]);
+      if (norm(t).indexOf(want) !== 0) continue;
+      var m = t.match(/([0-9]+)\s*$/);
+      if (m) return Number(m[1]);
     }
     return null;
   }
 
-  /* ------------------------------ تنقل + highlight ------------------------------ */
+  function waitStageCount(stage, tries) {
+    return new Promise(function (resolve) {
+      var left = tries;
+      (function tick() {
+        var n = readStageCount(stage);
+        if (n != null) return resolve(n);
+        if (left-- <= 0) return resolve(null);
+        setTimeout(tick, 250);
+      })();
+    });
+  }
+
+  /* ============================ 6) تنقل + highlight ============================ */
   function openScreen(panelId, elementId) {
     var btn = document.getElementById('tab-' + panelId + '-btn');
     var panel = document.getElementById('panel-' + panelId);
     if (!btn && !panel) return false;
-
     var hidden = !panel || panel.classList.contains('hidden');
     if (hidden) {
       if (typeof window.switchPanel === 'function') window.switchPanel(panelId);
@@ -228,7 +445,7 @@
     setTimeout(function () { el.classList.remove('aa-hl'); }, HIGHLIGHT_MS);
   }
 
-  /* ------------------------------ واجهة الشات ------------------------------ */
+  /* ============================ 7) واجهة الشات ============================ */
   var els = {};
 
   function el(tag, cls, html) {
@@ -288,14 +505,15 @@
       send(v);
     });
 
-    ['افتح الطلاب', 'فين الخصومات والباقات', 'الأرشيف', 'إحصائيات المنصة', 'الركن والتحديات'].forEach(function (label) {
+    var chips = (state.registry && state.registry.examples) || ['كام طالب مسجل', 'فين طلبات الاشتراك', 'ازاي أضيف كورس', 'فين كروت الشحن'];
+    chips.slice(0, 5).forEach(function (label) {
       var b = el('button', 'aa-chip', label);
       b.type = 'button';
       b.addEventListener('click', function () { send(label); });
       els.chips.appendChild(b);
     });
 
-    addMsg('bot', 'أهلاً يا مستر 👋 أنا مساعد لوحة التحكم. قوللي عايز تروح فين (مثال: «افتح الطلاب» أو «فين التنبيهات») وأنا أفتحلك التبويب وأعلّم على الزرار اللي محتاجه.');
+    addMsg('bot', 'أهلاً يا مستر 👋 أنا مساعد لوحة التحكم. قوللي عايز تروح فين (مثال: «افتح الطلاب» أو «فين التنبيهات»)، أو اسألني على رقم زي «كام طالب مسجل»، أو اسأل «ازاي أضيف كورس».');
   }
 
   function togglePanel() {
@@ -306,19 +524,29 @@
     if (state.open) setTimeout(function () { try { els.input.focus(); } catch (e) {} }, 120);
   }
 
-  function addMsg(who, text) {
-    if (!els.body) return;
-    var row = el('div', 'aa-row aa-' + who);
-    var bub = el('div', 'aa-bub', escapeHtml(text).replace(/\n/g, '<br>'));
-    row.appendChild(bub);
-    els.body.appendChild(row);
-    els.body.scrollTop = els.body.scrollHeight;
-  }
-
   function escapeHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  function addMsg(who, text, suggestions) {
+    if (!els.body) return;
+    var row = el('div', 'aa-row aa-' + who);
+    var bub = el('div', 'aa-bub', escapeHtml(text).replace(/\n/g, '<br>'));
+    row.appendChild(bub);
+    if (suggestions && suggestions.length) {
+      var box = el('div', 'aa-sugg');
+      suggestions.forEach(function (s) {
+        var b = el('button', 'aa-sugg-btn', escapeHtml(s.label));
+        b.type = 'button';
+        b.addEventListener('click', function () { send(s.send || s.label); });
+        box.appendChild(b);
+      });
+      row.appendChild(box);
+    }
+    els.body.appendChild(row);
+    els.body.scrollTop = els.body.scrollHeight;
   }
 
   var typingEl = null;
@@ -342,20 +570,45 @@
     if (els.input) els.input.disabled = on;
   }
 
-  /* ------------------------------ إرسال ------------------------------ */
+  /* ============================ 8) تنفيذ القرار ============================ */
+  function runCount(it) {
+    if (it.stage) {
+      openScreen('student', null);
+      waitStageCount(it.stage, 16).then(function (n) {
+        if (n == null) addMsg('bot', 'فتحت تبويب الطلاب. أعداد كل مرحلة ظاهرة في الشرائط تحت خانة البحث، ولسه بتتحسب دلوقتي.');
+        else addMsg('bot', 'في ' + n + ' طالب في ' + it.stage + '.');
+      });
+      return;
+    }
+    var m = COUNTS[it.metric];
+    if (!m) { addMsg('bot', 'الرقم ده مش ظاهر في اللوحة.'); return; }
+    waitNumber(m.sel, 16).then(function (n) {
+      if (n == null) { addMsg('bot', 'الرقم لسه بيتحمل. استنى ثانية وجرّب تاني.'); return; }
+      var extra = (it.metric === 'pending' && n > 0) ? ' راجعهم من تبويب الطلاب.' : '';
+      addMsg('bot', 'في ' + n + ' ' + m.label + '.' + extra);
+    });
+  }
+
+  function runIntent(it, rawText) {
+    if (it.type === 'say') { addMsg('bot', it.text); return; }
+    if (it.type === 'open') {
+      addMsg('bot', it.text);
+      openScreen(it.panel, it.element || null);
+      return;
+    }
+    if (it.type === 'clarify') { addMsg('bot', it.text, it.suggestions); return; }
+    if (it.type === 'count') { runCount(it); return; }
+    askAI(it, rawText);
+  }
+
+  /* ============================ 9) إرسال ============================ */
   function send(raw) {
     var text = String(raw || '').trim();
     if (!text || state.busy) return;
     addMsg('user', text);
 
     loadRegistry().then(function () {
-      var local = matchLocal(text);
-      if (local) {
-        addMsg('bot', local.text);
-        if (local.panel) openScreen(local.panel, local.element);
-        return;
-      }
-      askAI(text);
+      runIntent(resolveText(state.registry, text), text);
     }).catch(function () {
       addMsg('bot', 'سجل الشاشات مش متاح دلوقتي، فمش هقدر أتنقل بأمان. جرّب تحدّث الصفحة.');
     });
@@ -371,17 +624,24 @@
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem('aa_ai_quota') || 'null'); } catch (e) {}
     if (!raw || raw.day !== today) raw = { day: today, used: 0 };
-    return { used: raw.used, left: Math.max(0, AI_DAILY_LIMIT - raw.used), bump: function () { raw.used++; try { localStorage.setItem('aa_ai_quota', JSON.stringify(raw)); } catch (e) {} } };
+    return {
+      used: raw.used,
+      left: Math.max(0, AI_DAILY_LIMIT - raw.used),
+      bump: function () { raw.used++; try { localStorage.setItem('aa_ai_quota', JSON.stringify(raw)); } catch (e) {} }
+    };
   }
 
-  function askAI(text) {
+  /* السؤال اللي مالوش علاقة باللوحة: بنجرب AI، ولو مش متاح بنوضح ونقترح */
+  function askAI(it, rawText) {
     var q = aiQuota();
     if (q.left <= 0) {
-      addMsg('bot', 'وصلت لحد الأسئلة الحرة النهاردة (' + AI_DAILY_LIMIT + '). الأوامر المباشرة زي «افتح الطلاب» أو «فين الأكواد» شغالة عادي من غير أي تكلفة.');
+      addMsg('bot', 'وصلت لحد الأسئلة الحرة النهاردة (' + AI_DAILY_LIMIT + '). جرّب صيغة تانية أو أمر مباشر زي «افتح الطلاب».');
       return;
     }
     var client = sbClient();
-    var tokenP = client ? client.auth.getSession().then(function (r) { return (r && r.data && r.data.session) ? r.data.session.access_token : ''; }) : Promise.resolve('');
+    var tokenP = client
+      ? client.auth.getSession().then(function (r) { return (r && r.data && r.data.session) ? r.data.session.access_token : ''; })
+      : Promise.resolve('');
 
     setBusy(true);
     showTyping(true);
@@ -389,11 +649,8 @@
     tokenP.then(function (token) {
       return fetch(FN_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + (token || '')
-        },
-        body: JSON.stringify({ q: text, page: 'admin' })
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (token || '') },
+        body: JSON.stringify({ q: rawText || '', page: 'admin' })
       });
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
@@ -401,40 +658,33 @@
       });
     }).then(function (r) {
       showTyping(false);
-      if (r.status === 429) {
-        addMsg('bot', 'محاولات كتير على الأسئلة الحرة. استنى شوية وجرّب تاني، أو استخدم أمر مباشر زي «افتح الطلاب».');
-        return;
-      }
-      if (r.status === 401 || r.status === 403) {
-        addMsg('bot', 'مش قادر أتحقق من صلاحية الأدمن. سجّل خروج ودخول تاني وجرّب.');
-        return;
-      }
-      if (r.status === 404 || r.status === 503) {
-        addMsg('bot', 'الأسئلة الحرة مش متاحة دلوقتي (إعدادات السيرفر لسه ناقصة). الأوامر المباشرة زي «افتح الطلاب» شغالة عادي.');
-        return;
-      }
-      if (!r.ok || !r.data || !r.data.answer) {
-        addMsg('bot', 'حصلت مشكلة في الرد: ' + ((r.data && r.data.error) || ('كود ' + r.status)) + '. جرّب صيغة تانية أو أمر مباشر.');
-        return;
-      }
+      if (r.status === 404 || r.status === 503) { fallbackClarify(it, 'الأسئلة الحرة لسه مش متفعلة (إعداد المفتاح على السيرفر ناقص).'); return; }
+      if (r.status === 429) { addMsg('bot', 'محاولات كتير على الأسئلة الحرة. استنى شوية وجرّب تاني، أو استخدم أمر مباشر زي «افتح الطلاب».'); return; }
+      if (r.status === 401 || r.status === 403) { addMsg('bot', 'مش قادر أتحقق من صلاحية الأدمن. سجّل خروج ودخول تاني وجرّب.'); return; }
+      if (!r.ok || !r.data || !r.data.answer) { fallbackClarify(it, 'السؤال ده مش من شغل اللوحة.'); return; }
       q.bump();
       addMsg('bot', r.data.answer);
       var panel = r.data.panel_id;
       var element = r.data.element_id;
-      // التحقق النهائي: التنقل بس للسجل
-      if (panel && screenOf(panel)) {
+      if (panel && screenName(panel)) {
         if (element && !selectorFor(panel, element)) element = null;
         openScreen(panel, element || null);
       }
-    }).catch(function (e) {
+    }).catch(function () {
       showTyping(false);
-      addMsg('bot', 'مش قادر أوصل للسيرفر دلوقتي. جرّب تاني، أو استخدم أمر مباشر زي «افتح التنبيهات».');
+      fallbackClarify(it, 'مش قادر أوصل للسيرفر دلوقتي.');
     }).then(function () {
       setBusy(false);
     });
   }
 
-  /* ------------------------------ تشغيل ------------------------------ */
+  function fallbackClarify(it, note) {
+    var text = it.text || 'مش فاهم قصدك.';
+    if (note) text += '\n(' + note + ')';
+    addMsg('bot', text, it.suggestions || null);
+  }
+
+  /* ============================ 10) تشغيل ============================ */
   function ensureAdmin() {
     var client = sbClient();
     if (!client) return Promise.resolve(false);
@@ -453,6 +703,21 @@
       loadRegistry().then(mount).catch(function () { mount(); });
     });
   }
+
+  /* واجهة صغيرة للتجربة والقياس (بتتنادي من سكربت الاختبار بس) */
+  window.__AA_API = {
+    norm: norm,
+    tokens: tokens,
+    buildIndex: buildIndex,
+    resolve: function (registry, text) {
+      var prev = state.registry, prevIdx = state.index;
+      state.registry = registry;
+      state.index = buildIndex(registry);
+      try { return resolveText(registry, text); }
+      finally { state.registry = prev; state.index = prevIdx; }
+    },
+    resolveLive: function (text) { return resolveText(state.registry, text); }
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

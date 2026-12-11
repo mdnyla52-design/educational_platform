@@ -81,7 +81,7 @@
   background: #f8fafc;
   scrollbar-width: thin;
 }
-.aa-row { display: flex; }
+.aa-row { display: flex; flex-wrap: wrap; }
 .aa-bot { justify-content: flex-start; }
 .aa-user { justify-content: flex-end; }
 .aa-bub {
@@ -129,6 +129,31 @@
   white-space: nowrap;
 }
 .aa-chip:hover { background: #d1fae5; }
+
+/* أزرار الاقتراح لما المساعد يقول "تقصد كذا ولا كذا؟" */
+.aa-sugg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+}
+.aa-sugg-btn {
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+  border-radius: 12px;
+  padding: 7px 11px;
+  font: 800 11px Cairo, Tahoma, sans-serif;
+  cursor: pointer;
+  text-align: right;
+  transition: background .15s ease, transform .15s ease;
+}
+.aa-sugg-btn:hover { background: #d1fae5; }
+.aa-sugg-btn:active { transform: scale(.97); }
+html.dark .aa-sugg-btn { background: #052e23; border-color: #065f46; color: #6ee7b7; }
+html.dark .aa-sugg-btn:hover { background: #064e3b; }
+
 
 .aa-form {
   display: flex;
