@@ -6,7 +6,8 @@
   var inp = 'w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30';
   var btn = 'px-3.5 py-2.5 rounded-xl text-xs font-black active:scale-95 transition-all ';
   var card = 'bg-white border border-gray-100 rounded-2xl p-4 shadow-sm';
-  function money(n) { return (Math.round(Number(n) * 100) / 100) + ' ج.م'; }
+  function limited() { return !!(window.isLimitedAdmin && window.isLimitedAdmin()); }
+  function money(n) { if (limited()) return '—'; return (Math.round(Number(n) * 100) / 100) + ' ج.م'; }
   function err(e) { showNotification((e && e.message) || 'حصل خطأ', 'error'); }
   function body() { return document.getElementById('offers-body'); }
   function dateAr(x) { try { return new Date(x).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
@@ -42,7 +43,7 @@
     var by = {}; courses.filter(function (c) { return !onlyStage || c.stage === onlyStage; }).forEach(function (c) { (by[c.stage || 'بدون صف'] = by[c.stage || 'بدون صف'] || []).push(c); });
     return Object.keys(by).map(function (st) {
       return '<div class="mb-2"><div class="text-[10px] font-black text-gray-400 mb-1">' + E(st) + '</div>' + by[st].map(function (c) {
-        return '<label class="flex items-center gap-2 py-1 text-[11px] font-bold text-gray-700"><input type="checkbox" class="' + name + '" value="' + c.id + '" data-price="' + c.price + '" onchange="OffersAdmin.recalc()"> <span class="flex-1">' + E(c.title) + '</span><span class="text-gray-400">' + money(c.price) + '</span></label>';
+        return '<label class="flex items-center gap-2 py-1 text-[11px] font-bold text-gray-700"><input type="checkbox" class="' + name + '" value="' + c.id + '"' + (limited() ? '' : ' data-price="' + c.price + '"') + ' onchange="OffersAdmin.recalc()"> <span class="flex-1">' + E(c.title) + '</span><span class="text-gray-400">' + money(c.price) + '</span></label>';
       }).join('') + '</div>';
     }).join('') || '<div class="text-xs font-bold text-gray-400 p-3">لا توجد كورسات مدفوعة</div>';
   }
@@ -70,7 +71,7 @@
       var used = Number(c.used_approved) + Number(c.used_pending);
       var canDel = used === 0;
       return '<div class="' + card + '"><div class="flex flex-wrap items-center gap-2 justify-between"><div class="flex items-center gap-2"><span class="font-mono font-black text-base tracking-wider text-slate-900">' + E(c.code) + '</span><span class="px-2 py-0.5 rounded-lg text-[10px] font-black ' + st[1] + '">' + st[0] + '</span></div>' +
-        '<div class="text-sm font-black text-emerald-700">' + (c.kind === 'percent' ? Number(c.value) + '%' : money(c.value)) + ' خصم</div></div>' +
+        '<div class="text-sm font-black text-emerald-700">' + (c.kind === 'percent' ? (limited() ? '—' : Number(c.value) + '%') : money(c.value)) + ' خصم</div></div>' +
         '<div class="text-[11px] font-semibold text-gray-500 mt-2 leading-relaxed">' + scope + ' | ' + (c.expires_at ? 'ينتهي ' + dateAr(c.expires_at) : 'بدون تاريخ انتهاء') + ' | استخدام: <b class="text-slate-800">' + used + (c.max_uses ? ' من ' + c.max_uses : '') + '</b>' + (Number(c.used_pending) ? ' (منهم ' + c.used_pending + ' معلق)' : '') + ' | إجمالي التوفير للطلاب: <b class="text-slate-800">' + money(c.discount_total) + '</b>' + (c.note ? '<br>📝 ' + E(c.note) : '') + '</div>' +
         '<div class="flex flex-wrap gap-2 mt-3"><button onclick="OffersAdmin.toggleCoupon(' + c.id + ',' + (c.active ? 'false' : 'true') + ')" class="' + btn + (c.active ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700') + '">' + (c.active ? '⏸ إيقاف' : '▶ تفعيل') + '</button>' +
         '<button onclick="OffersAdmin.usage(' + c.id + ')" class="' + btn + 'bg-blue-50 text-blue-700">📊 تفاصيل الاستخدام</button>' +
@@ -81,7 +82,8 @@
       document.getElementById('bd-stage').value = editB.stage || '';
       document.getElementById('bd-courses').innerHTML = editB.stage ? courseChecks('bd-c', editB.stage) : '';
       document.getElementById('bd-title').value = editB.title || '';
-      document.getElementById('bd-price').value = editB.price;
+      document.getElementById('bd-price').value = limited() ? '' : editB.price;
+      var pwA = document.getElementById('bd-price-wrap'); if (pwA) pwA.style.display = limited() ? 'none' : '';
       document.getElementById('bd-desc').value = editB.description || '';
       document.getElementById('bd-exp').value = editB.expires_at ? String(editB.expires_at).slice(0, 10) : '';
       (editB.course_ids || []).forEach(function (id) { var cb = document.querySelector('input.bd-c[value="' + id + '"]'); if (cb) cb.checked = true; });
@@ -91,7 +93,7 @@
   function drawBundles() {
     var form = '<div class="' + card + '"><h3 class="text-sm font-black text-slate-800 mb-3">' + (editB ? '✏️ تعديل الباقة: ' + E(editB.title) : '➕ باقة جديدة') + '</h3><div class="mb-3"><label class="text-[11px] font-bold text-gray-500">الصف الدراسي (الباقة لصف واحد)</label><select id="bd-stage" class="' + inp + '" onchange="OffersAdmin.pickStage()"><option value="">اختار الصف...</option>' + stages().map(function (st) { return '<option value="' + E(st) + '">' + E(st) + '</option>'; }).join('') + '</select></div><div class="mb-3"><label class="text-[11px] font-bold text-gray-500">الترم (تالته ثانوي بدون ترم)</label><select id="bd-term" class="' + inp + '"><option value="">بدون تحديد</option>' + ACADEMIC_TERMS.map(function (t) { return '<option value="' + E(t) + '">' + E(t) + '</option>'; }).join('') + '</select></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
       '<div><label class="text-[11px] font-bold text-gray-500">اسم الباقة</label><input id="bd-title" class="' + inp + '" placeholder="مثال: باقة النحو الكاملة"></div>' +
-      '<div><label class="text-[11px] font-bold text-gray-500">سعر الباقة (ج.م)</label><input id="bd-price" type="number" min="0" class="' + inp + '" placeholder="100" oninput="OffersAdmin.recalc()"></div></div>' +
+      '<div id="bd-price-wrap"><label class="text-[11px] font-bold text-gray-500">سعر الباقة (ج.م)</label><input id="bd-price" type="number" min="0" class="' + inp + '" placeholder="100" oninput="OffersAdmin.recalc()"></div></div>' +
       '<div class="mt-3"><label class="text-[11px] font-bold text-gray-500">تاريخ انتهاء العرض (اختياري)</label><input id="bd-exp" type="date" class="' + inp + '"></div>' +
       '<div class="mt-3"><label class="text-[11px] font-bold text-gray-500">وصف قصير (اختياري)</label><input id="bd-desc" class="' + inp + '"></div>' +
       '<div class="mt-3"><label class="text-[11px] font-bold text-gray-500">الكورسات في الباقة (اختار كورسين على الأقل)</label><div id="bd-courses" class="max-h-56 overflow-y-auto border border-gray-100 rounded-xl p-3 bg-gray-50/60"><div class="text-xs font-bold text-gray-400 p-3">اختار الصف الأول عشان تظهر كورساته</div></div></div>' +
@@ -125,7 +127,8 @@
       syncTermSelectWithStage(document.getElementById('bd-stage'), document.getElementById('bd-term'));
       document.getElementById('bd-courses').innerHTML = editB.stage ? courseChecks('bd-c', editB.stage) : '';
       document.getElementById('bd-title').value = editB.title || '';
-      document.getElementById('bd-price').value = editB.price;
+      document.getElementById('bd-price').value = limited() ? '' : editB.price;
+      var pwB = document.getElementById('bd-price-wrap'); if (pwB) pwB.style.display = limited() ? 'none' : '';
       document.getElementById('bd-desc').value = editB.description || '';
       document.getElementById('bd-exp').value = editB.expires_at ? String(editB.expires_at).slice(0, 10) : '';
       (editB.course_ids || []).forEach(function (id) { var cb = document.querySelector('input.bd-c[value="' + id + '"]'); if (cb) cb.checked = true; });
@@ -137,7 +140,7 @@
     var pv = document.getElementById('cp-preview');
     if (pv) {
       var k = document.getElementById('cp-kind').value, v = Number(document.getElementById('cp-value').value) || 0;
-      if (v > 0) { var ex = 100, d = k === 'percent' ? Math.round(ex * v / 100) : Math.min(v, ex); pv.textContent = 'مثال: كورس بـ 100 ج.م يبقى ' + money(Math.max(ex - d, 0)) + ' بعد الخصم.'; } else pv.textContent = '';
+      if (v > 0) { var ex = 100, d = k === 'percent' ? Math.round(ex * v / 100) : Math.min(v, ex); pv.textContent = limited() ? '' : ('مثال: كورس بـ 100 ج.م يبقى ' + money(Math.max(ex - d, 0)) + ' بعد الخصم.'); } else pv.textContent = '';
     }
     var bp = document.getElementById('bd-preview');
     if (bp) {
@@ -173,6 +176,7 @@
     toggleCoupon: async function (id, on) { var r = await _supabase.from('coupons').update({ active: on }).eq('id', id); if (r.error) return err(r.error); show('coupons'); },
     delCoupon: async function (id) { if (!confirm('حذف الكود نهائيًا؟ (متاح فقط لو ما اتستخدمش)')) return; var r = await _supabase.from('coupons').delete().eq('id', id); if (r.error) return err(r.error); show('coupons'); },
     usage: async function (id) {
+      if (limited()) { showNotification('تفاصيل الاستخدام فيها مبالغ، مش متاحة للأدمن المحدود.', 'amber'); return; }
       var r = await _supabase.from('subscription_requests').select('created_at,status,original_price,expected_price,courses(title),profiles(full_name,student_code)').eq('coupon_id', id).order('created_at', { ascending: false });
       if (r.error) return err(r.error);
       var rows = r.data || [], ST = { pending: 'معلق', approved: 'مقبول', rejected: 'مرفوض' };
@@ -189,9 +193,10 @@
       try {
         var title = document.getElementById('bd-title').value.trim(), price = document.getElementById('bd-price').value, ids = checked('bd-c');
         var stg = document.getElementById('bd-stage').value; if (!stg) throw new Error('اختار الصف الدراسي'); if (!title) throw new Error('اكتب اسم الباقة');
-        if (price === '' || Number(price) < 0) throw new Error('اكتب سعر الباقة');
+        if (price === '' || Number(price) < 0) { if (!(limited() && editB)) throw new Error('اكتب سعر الباقة'); }
         if (ids.length < 2) throw new Error('اختار كورسين على الأقل');
-        var row = { title: title, description: document.getElementById('bd-desc').value.trim() || null, price: Number(price), stage: stg, term: isNoTermStage(stg) ? null : (document.getElementById('bd-term').value || null), course_ids: ids, expires_at: document.getElementById('bd-exp').value ? new Date(document.getElementById('bd-exp').value + 'T23:59:59').toISOString() : null };
+        var row = { title: title, description: document.getElementById('bd-desc').value.trim() || null, stage: stg, term: isNoTermStage(stg) ? null : (document.getElementById('bd-term').value || null), course_ids: ids, expires_at: document.getElementById('bd-exp').value ? new Date(document.getElementById('bd-exp').value + 'T23:59:59').toISOString() : null };
+        if (!(limited() && editB)) row.price = Number(price);
         var r = editB ? await _supabase.from('bundles').update(row).eq('id', editB.id) : await _supabase.from('bundles').insert(row);
         if (r.error) throw r.error;
         showNotification(editB ? 'تم حفظ تعديلات الباقة' : 'تم إنشاء الباقة', 'success');

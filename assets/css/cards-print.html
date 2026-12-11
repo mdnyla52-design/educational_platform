@@ -112,8 +112,9 @@ async function init(){
   const sb=window.supabase.createClient(SB_URL,SB_KEY);
   const {data:{session}}=await sb.auth.getSession();
   if(!session){out.innerHTML='<div class="msg">سجّل دخول بحساب الأدمن الأول.</div>';info.textContent='';return;}
-  const {data:adm}=await sb.from('admins').select('id').eq('id',session.user.id).maybeSingle();
+  const {data:adm}=await sb.from('admins').select('id, admin_type').eq('id',session.user.id).maybeSingle();
   if(!adm){out.innerHTML='<div class="msg">الصفحة دي للأدمن فقط.</div>';info.textContent='';return;}
+  if(adm.admin_type==='limited'){out.innerHTML='<div class="msg">طباعة الكروت فيها قيم مالية، فمش متاحة للأدمن المحدود.</div>';info.textContent='';return;}
   const {data,error}=await sb.from('center_codes').select('code,price,course_id,courses(title,stage,term,access_duration_days)').eq('is_used',false).order('created_at',{ascending:false}).limit(1000);
   if(error){out.innerHTML='<div class="msg">تعذر تحميل الأكواد.</div>';info.textContent='';return;}
   ALL=(data||[]).map(c=>({code:c.code,price:c.price,course_id:c.course_id,title:c.courses&&c.courses.title,stage:c.courses&&c.courses.stage,term:c.courses&&c.courses.term,days:c.courses&&c.courses.access_duration_days}));

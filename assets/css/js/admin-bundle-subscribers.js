@@ -26,7 +26,9 @@
     return map[String(m || '').toLowerCase()] || m || '—';
   }
   function statusAr(s) { return s === 'approved' ? 'مقبول' : s === 'pending' ? 'معلق' : s === 'rejected' ? 'مرفوض' : (s || '—'); }
-  function money(n) { return num(n) + ' ج.م'; }
+  function money(n) { if (window.isLimitedAdmin && window.isLimitedAdmin()) return '—'; return num(n) + ' ج.م'; }
+  function limited() { return !!(window.isLimitedAdmin && window.isLimitedAdmin()); }
+  function reqTable() { return limited() ? 'admin_subscription_requests' : 'subscription_requests'; }
 
   /* ---------- المودال ---------- */
   function ensureModal() {
@@ -50,7 +52,7 @@
     var bundle = bq.data;
     var courseIds = (bundle.course_ids || []).map(Number);
 
-    var rq = await _supabase.from('subscription_requests').select('*').eq('bundle_id', bundleId).order('created_at', { ascending: true });
+    var rq = await _supabase.from(reqTable()).select('*').eq('bundle_id', bundleId).order('created_at', { ascending: true });
     if (rq.error) throw rq.error;
     var reqs = rq.data || [];
     var ids = [];

@@ -29,6 +29,7 @@
   window.rqClose = function () { document.getElementById('rq-modal').style.display = 'none'; };
 
   window.rqView = async function (id) {
+    if (window.isLimitedAdmin && window.isLimitedAdmin()) { showNotification('صور التحويل والمبالغ مش متاحة للأدمن المحدود.', 'amber'); return; }
     openModal('<div style="text-align:center;padding:30px;font-weight:700">جاري التحميل...</div>');
     var q = await _supabase.from('subscription_requests').select('*, profiles(full_name, student_code, student_phone), courses(title)').eq('id', id).single();
     var req = q.data; if (!req) { openModal('<div style="padding:20px">الطلب مش موجود</div><button onclick="rqClose()">إغلاق</button>'); return; }
@@ -46,6 +47,8 @@
   window.loadPendingSubscriptions = async function () {
     var tbody = document.getElementById('pending-subscriptions-table');
     await origLoad();
+    // الأدمن المحدود: مفيش صور إيصالات ولا مبالغ ولا سعر مطلوب
+    if (window.isLimitedAdmin && window.isLimitedAdmin()) return;
     try {
       var q = await _supabase.from('subscription_requests').select('id, receipt_url, amount_paid, expected_price, original_price, coupon_code, bundle_id').eq('status', 'pending');
       var map = {}, info = {}; (q.data || []).forEach(function (r) { map[r.id] = r.receipt_url; info[r.id] = r; });
@@ -81,17 +84,21 @@
     } catch (e) { console.error(e); }
   };
 
-  window.rejectSubscription = function (requestId) {
+  window.rejectSubscription = function (requestId, studentId, courseTitle) {
     openModal('<div style="font-weight:900;margin-bottom:8px">سبب الرفض (يوصل للطالب)</div>' +
       '<textarea id="rq-reason" rows="3" placeholder="مثال: الصورة غير واضحة، أو المبلغ غير مطابق" style="width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:10px;font-weight:600"></textarea>' +
       '<div style="display:flex;gap:8px;margin-top:10px"><button id="rq-do" style="flex:1;background:#dc2626;color:#fff;border:0;border-radius:14px;padding:12px;font-weight:800">تأكيد الرفض</button><button onclick="rqClose()" style="flex:1;background:#f1f5f9;border:0;border-radius:14px;padding:12px;font-weight:700">رجوع</button></div>');
     document.getElementById('rq-do').onclick = async function () {
       var reason = (document.getElementById('rq-reason').value || '').trim();
       try {
-        var q = await _supabase.from('subscription_requests').select('student_id, courses(title)').eq('id', requestId).single();
+        var title = courseTitle || 'الكورس';
+        if (!studentId) {
+          var q = await _supabase.from('subscription_requests').select('student_id, courses(title)').eq('id', requestId).single();
+          if (q.data) { studentId = q.data.student_id; title = (q.data.courses && q.data.courses.title) || title; }
+        }
         var up = await _supabase.from('subscription_requests').update({ status: 'rejected', reject_reason: reason || null }).eq('id', requestId);
         if (up.error) throw up.error;
-        if (q.data) await _supabase.from('notifications').insert({ student_id: q.data.student_id, message: 'تم رفض طلب اشتراكك في "' + ((q.data.courses && q.data.courses.title) || 'الكورس') + '"' + (reason ? '. السبب: ' + reason : '') + '. تقدر تعيد المحاولة وترفع إيصال واضح.' });
+        if (studentId) await _supabase.from('notifications').insert({ student_id: studentId, message: 'تم رفض طلب اشتراكك في "' + title + '"' + (reason ? '. السبب: ' + reason : '') + '. تقدر تعيد المحاولة وترفع إيصال واضح.' });
         rqClose(); showNotification('تم رفض الطلب وإبلاغ الطالب', 'info');
         loadPendingSubscriptions(); loadDashboardStats();
       } catch (e) { showNotification('حدث خطأ: ' + e.message, 'error'); }

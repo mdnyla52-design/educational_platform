@@ -19,8 +19,9 @@ serve(async (req) => {
     const { data: { user }, error: uErr } = await sb.auth.getUser(token)
     if (uErr || !user) return json({ error: 'برجاء تسجيل الدخول أولاً.' }, 401)
 
-    const { data: adminRow } = await sb.from('admins').select('id').eq('id', user.id).maybeSingle()
+    const { data: adminRow } = await sb.from('admins').select('id, admin_type').eq('id', user.id).maybeSingle()
     if (!adminRow) return json({ error: 'ده الإجراء للأدمن فقط.' }, 403)
+    const callerIsFull = adminRow.admin_type !== 'limited'
 
     const rate = await checkRateLimit(sb, `manage-admin:${user.id}`, 20, 10)
     if (!rate.allowed) return json({ error: 'محاولات كثيرة. حاول بعد شوية.' }, 429)
@@ -32,8 +33,12 @@ serve(async (req) => {
       const adminId = String(body.admin_id || '')
       const password = String(body.password || '')
       if (password.length < 8) return json({ error: 'الباسورد لازم يكون 8 حروف على الأقل.' }, 400)
-      const { data: target } = await sb.from('admins').select('id').eq('id', adminId).maybeSingle()
+      const { data: target } = await sb.from('admins').select('id, admin_type').eq('id', adminId).maybeSingle()
       if (!target) return json({ error: 'الحساب ده مش أدمن.' }, 400)
+      // الأدمن المحدود ميقدرش يغيّر باسورد أدمن كامل (وإلا ياخد على حسابه)
+      if (!callerIsFull && target.admin_type !== 'limited') {
+        return json({ error: 'الأدمن المحدود مش مسموح له يغيّر باسورد أدمن كامل.' }, 403)
+      }
       const { error } = await sb.auth.admin.updateUserById(adminId, { password })
       if (error) return json({ error: error.message }, 400)
       return json({ ok: true })
@@ -62,7 +67,10 @@ serve(async (req) => {
 
       const { error: pErr } = await sb.from('profiles').upsert({ id: newId, full_name: name, email, student_phone: phone }, { onConflict: 'id' })
       if (pErr) { await sb.auth.admin.deleteUser(newId); return json({ error: 'فشل حفظ البيانات: ' + pErr.message }, 400) }
-      const { error: aErr } = await sb.from('admins').insert({ id: newId })
+      // الأدمن المحدود بيعمل أدمن محدود بس
+      const wantedType = String(body.admin_type || 'full')
+      const adminType = callerIsFull ? (wantedType === 'limited' ? 'limited' : 'full') : 'limited'
+      const { error: aErr } = await sb.from('admins').insert({ id: newId, admin_type: adminType })
       if (aErr) { await sb.from('profiles').delete().eq('id', newId); await sb.auth.admin.deleteUser(newId); return json({ error: 'فشل منح صلاحية الأدمن: ' + aErr.message }, 400) }
       return json({ ok: true, id: newId })
     }

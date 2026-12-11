@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="admin-assistant.css?v=20261211c">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="js/certificate.js"></script>
+<script src="js/admin-role.js?v=20261211a"></script>
 <script src="js/parent-report.js"></script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -353,7 +354,7 @@ button, input, select, textarea {
                         <textarea id="editDescInput" rows="2" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"></textarea>
                     </div>
 
-                    <div class="space-y-1.5">
+                    <div class="space-y-1.5" id="editPriceWrap">
                         <label class="text-xs font-bold text-gray-700 block pr-1">سعر الكورس</label>
                         <input type="number" id="editPriceInput" required min="0" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
                     </div>
@@ -945,6 +946,10 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
             <input type="tel" id="newAdminPhone" required placeholder="رقم الموبايل (01XXXXXXXXX)" dir="ltr" class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500">
             <input type="email" id="newAdminEmail" required placeholder="الجيميل" dir="ltr" class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500">
             <input type="text" id="newAdminPassword" required minlength="8" placeholder="الباسورد (8 حروف على الأقل)" dir="ltr" autocomplete="off" class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500">
+            <select id="newAdminType" class="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 sm:col-span-2">
+                <option value="full">أدمن كامل — كل الصلاحيات</option>
+                <option value="limited">أدمن محدود — بدون إحصائيات وأرشيف وبدون أي أرقام مالية</option>
+            </select>
             <button type="submit" id="newAdminBtn" class="sm:col-span-2 bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-bold px-6 py-3 rounded-xl shadow-sm transition-all text-sm flex items-center justify-center gap-2">
                 <i class="fa-solid fa-user-plus text-xs"></i> إنشاء الأدمن
             </button>
@@ -1002,11 +1007,12 @@ class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm fon
                         <th class="p-4 font-black">رقم الموبايل</th>
                         <th class="p-4 font-black">الجيميل</th>
                         <th class="p-4 font-black">&nbsp;</th>
+                        <th class="p-4 font-black text-center">النوع</th>
                         <th class="p-4 font-black text-center">إدارة الصلاحية</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 bg-white text-gray-600" id="admins-list-table">
-                    <tr><td colspan="5" class="text-center p-6 text-gray-400 font-bold">جاري تحميل قائمة الأدمن...</td></tr>
+                    <tr><td colspan="6" class="text-center p-6 text-gray-400 font-bold">جاري تحميل قائمة الأدمن...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -1341,22 +1347,35 @@ const LIVE_ROOM_ID = "00000000-0000-0000-0000-000000000001";
 
 // حارس الأدمن: أي حد مش أدمن يتحول بره اللوحة
 document.documentElement.style.visibility = 'hidden';
-(async () => {
+window.whenAdminRoleReady = (async () => {
     try {
         const { data: { user } } = await _supabase.auth.getUser();
         if (!user) { window.location.replace('login.html'); return; }
-        const { data: row } = await _supabase.from('admins').select('id').eq('id', user.id).maybeSingle();
+        let row = null;
+        const roleQ = await _supabase.from('admins').select('id, admin_type').eq('id', user.id).maybeSingle();
+        if (roleQ.error) {
+            // عمود نوع الأدمن لسه مش موجود على السيرفر: اعتبره كامل لحد ما يتطبق التحديث
+            const basic = await _supabase.from('admins').select('id').eq('id', user.id).maybeSingle();
+            row = basic.data;
+        } else {
+            row = roleQ.data;
+        }
         if (!row) { window.location.replace('student-dashboard.html'); return; }
+        window.ADMIN_TYPE = (row.admin_type === 'limited') ? 'limited' : 'full';
+        window.CURRENT_ADMIN_ID = user.id;
+        if (typeof applyAdminRoleUI === 'function') applyAdminRoleUI();
         document.documentElement.style.visibility = '';
     } catch (e) { window.location.replace('login.html'); }
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
+Promise.resolve(window.whenAdminRoleReady).then(() => {
 loadDashboardStats();
 fetchCoursesList();
 loadPendingSubscriptions();
 fetchCouponsList();
 fetchAdminsList();
+});
 
 if(lectureParts.length === 0) addNewLecturePart();
 
@@ -1424,6 +1443,7 @@ function showNotification(message, type = 'success') {
 // إدارة التنقل بين اللوحات الرئيسية (Switch Panels)
 // ==========================================
 function switchPanel(panelId) {
+    if ((panelId === 'stats' || panelId === 'archive') && window.isLimitedAdmin && window.isLimitedAdmin()) return;
     const panels = ['course', 'student', 'coupon', 'notification', 'grading', 'admin', 'archive', 'stats', 'offers', 'compete', 'corner', 'watch', 'live'];
     panels.forEach(id => {
         const p = document.getElementById(`panel-${id}`);
@@ -1692,11 +1712,19 @@ async function loadGradingExamsOnly() {
 // ==========================================
 async function loadDashboardStats() {
     try {
+        const limited = window.isLimitedAdmin && window.isLimitedAdmin();
+        // الأدمن المحدود مش بيقرا جداول فيها فلوس مباشرة، فالعدد بيتجاب من الدوال المخصصة
+        const pendingQ = limited
+            ? _supabase.rpc('admin_pending_requests').then(r => ({ count: (r.data || []).length }))
+            : _supabase.from('subscription_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending');
+        const codesQ = limited
+            ? _supabase.rpc('admin_unused_codes_count').then(r => ({ count: Number(r.data) || 0 }))
+            : _supabase.from('center_codes').select('*', { count: 'exact', head: true }).eq('is_used', false);
         const [{ count: studentsCount }, { count: pendingCount }, { count: coursesCount }, { count: codesCount }, { count: adminsCount }] = await Promise.all([
             _supabase.from('profiles').select('*', { count: 'exact', head: true }),
-            _supabase.from('subscription_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+            pendingQ,
             _supabase.from('courses').select('*', { count: 'exact', head: true }),
-            _supabase.from('center_codes').select('*', { count: 'exact', head: true }).eq('is_used', false),
+            codesQ,
             _supabase.from('admins').select('*', { count: 'exact', head: true })
         ]);
 
@@ -2368,7 +2396,7 @@ function renderCourseRows(courses) {
                 <td class="p-4"><span class="bg-gray-100 text-gray-700 px-2.5 py-1 rounded-lg text-[10px] font-bold">${c.stage || 'غير محدد'}</span></td>
                 <td class="p-4"><span class="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg text-[10px] font-bold">${c.term || 'غير محدد'}</span></td>
                 <td class="p-4 text-center font-bold text-emerald-600">${c.course_subscriptions ? c.course_subscriptions[0]?.count || 0 : 0} مشترك</td>
-                <td class="p-4 text-center font-black text-slate-900">${c.price > 0 ? c.price + ' ج.م' : '<span class="text-emerald-600">مجاني</span>'}</td>
+                <td class="p-4 text-center font-black text-slate-900">${isLimitedAdmin() ? adminMask : (c.price > 0 ? c.price + ' ج.م' : '<span class="text-emerald-600">مجاني</span>')}</td>
                 <td class="p-4 text-center">
                     <div class="flex items-center justify-center gap-2">
                         <!-- زر تعديل الكورس المضاف حديثاً -->
@@ -2672,7 +2700,8 @@ async function openEditCourseModal(courseId) {
             document.getElementById('existingImageUrl').value = course.image_url || '';
             document.getElementById('editImageFileInput').value = ''; // تصفير الملف في حالة لم يرد تغييره
             document.getElementById('editDescInput').value = course.description || '';
-            document.getElementById('editPriceInput').value = course.price || 0;
+            document.getElementById('editPriceInput').value = isLimitedAdmin() ? '' : (course.price || 0);
+            document.getElementById('editPriceWrap').classList.toggle('hidden', isLimitedAdmin());
             document.getElementById('editStageInput').value = course.stage || '';
             document.getElementById('editTermInput').value = course.term || '';
         }
@@ -2702,6 +2731,14 @@ async function handleEditCourse(e) {
     const price = document.getElementById('editPriceInput').value;
     const stage = document.getElementById('editStageInput').value;
     const term = document.getElementById('editTermInput').value;
+    const patch = {
+        title: title,
+        description: desc,
+        stage: stage,
+        term: term
+    };
+    // الأدمن المحدود مش شايف السعر ومش بيغيّره
+    if (!isLimitedAdmin()) patch.price = parseFloat(price);
 
     try {
         // فحص لو تم رفع صورة جديدة عبر الـ File
@@ -2712,12 +2749,8 @@ async function handleEditCourse(e) {
         }
 
         const { error } = await _supabase.from('courses').update({
-            title: title,
-            image_url: imageUrl || null,
-            description: desc,
-            price: parseFloat(price),
-            stage: stage,
-            term: term
+            ...patch,
+            image_url: imageUrl || null
         }).eq('id', id);
 
         if (error) throw error;
@@ -3189,11 +3222,7 @@ async function loadPendingSubscriptions() {
     tbody.innerHTML = `<tr><td colspan="5" class="text-center p-6 text-gray-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري جلب الطلبات المعلقة...</td></tr>`;
 
     try {
-        const { data: requests, error } = await _supabase
-            .from('subscription_requests')
-            .select('*, profiles(full_name, student_code, student_phone), courses(title)')
-            .eq('status', 'pending')
-            .order('created_at', { ascending: false });
+        const { data: requests, error } = await _supabase.rpc('admin_pending_requests');
 
         if (error) throw error;
 
@@ -3204,12 +3233,12 @@ async function loadPendingSubscriptions() {
 
         tbody.innerHTML = requests.map(req => `
             <tr class="hover:bg-amber-50/40 transition-colors">
-                <td class="p-4 px-5 font-bold text-slate-900">${req.profiles?.full_name || 'طالب غير معرف'}</td>
-                <td class="p-4 font-mono text-emerald-600 font-bold">${req.profiles?.student_code || '---'}</td>
-                <td class="p-4 font-bold text-slate-800">${req.courses?.title || 'كورس غير معروف'}</td>
+                <td class="p-4 px-5 font-bold text-slate-900">${req.student_name || 'طالب غير معرف'}</td>
+                <td class="p-4 font-mono text-emerald-600 font-bold">${req.student_code || '---'}</td>
+                <td class="p-4 font-bold text-slate-800">${req.course_title || 'كورس غير معروف'}</td>
                 <td class="p-4">
                     <div class="text-[11px] font-semibold text-gray-600">
-                        <span>المبلغ: <strong class="text-slate-900">${req.amount_paid || 0} ج.م</strong></span> | 
+                        <span>المبلغ: <strong class="text-slate-900">${mny(req.amount_paid)}</strong></span> | 
                         <span>وسيلة: <strong class="text-blue-600">${req.payment_method || 'فودافون كاش'}</strong></span>
                         ${req.sender_phone ? `<div class="text-[10px] text-gray-500">رقم المحول: ${req.sender_phone}</div>` : ''}
                     </div>
@@ -3219,7 +3248,7 @@ async function loadPendingSubscriptions() {
                         <button onclick="approveSubscription('${req.id}', '${req.student_id}', '${req.course_id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95">
                             <i class="fa-solid fa-check"></i> قبول وتفعيل
                         </button>
-                        <button onclick="rejectSubscription('${req.id}')" class="bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-red-200 active:scale-95">
+                        <button onclick="rejectSubscription('${req.id}', '${req.student_id}', '${(req.course_title || '').replace(/'/g, "\\'")}')" class="bg-red-50 text-red-600 hover:bg-red-600 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-red-200 active:scale-95">
                             <i class="fa-solid fa-xmark"></i> رفض
                         </button>
                     </div>
@@ -3629,11 +3658,7 @@ async function fetchCouponsList() {
     tbody.innerHTML = `<tr><td colspan="5" class="text-center p-6 text-gray-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الكروت...</td></tr>`;
 
     try {
-        const { data: codes, error } = await _supabase
-            .from('center_codes')
-            .select('*, courses(title)')
-            .order('created_at', { ascending: false })
-            .limit(100);
+        const { data: codes, error } = await _supabase.rpc('admin_center_codes');
 
         if (error) throw error;
 
@@ -3645,8 +3670,8 @@ async function fetchCouponsList() {
         tbody.innerHTML = codes.map(c => `
             <tr class="hover:bg-gray-50 transition-colors">
                 <td class="p-4 px-5 font-mono font-black text-slate-900 tracking-wider">${c.code}</td>
-                <td class="p-4 font-bold text-emerald-600">${c.price || 0} ج.م</td>
-                <td class="p-4 font-bold text-slate-700">${c.courses?.title || 'عام'}</td>
+                <td class="p-4 font-bold text-emerald-600">${mny(c.price)}</td>
+                <td class="p-4 font-bold text-slate-700">${c.course_title || 'عام'}</td>
                 <td class="p-4 text-center">
                     ${c.is_used ? '<span class="bg-red-50 text-red-600 px-2.5 py-1 rounded-lg text-[10px] font-bold">مستخدم</span>' : '<span class="bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-lg text-[10px] font-bold">متاح للاستخدام</span>'}
                 </td>
@@ -3712,13 +3737,14 @@ async function handleGenerateCoupon() {
 
 async function exportCouponsToTXT() {
     try {
-        const { data: codes } = await _supabase.from('center_codes').select('code, price, is_used').eq('is_used', false);
-        if (!codes || codes.length === 0) {
+        const { data: codes } = await _supabase.rpc('admin_center_codes');
+        const unused = (codes || []).filter(c => !c.is_used);
+        if (unused.length === 0) {
             showNotification('لا توجد أكواد غير مستخدمة للتصدير', 'amber');
             return;
         }
 
-        const textContent = codes.map(c => `الكود: ${c.code} | القيمة: ${c.price} ج.م`).join('\n');
+        const textContent = unused.map(c => isLimitedAdmin() ? `الكود: ${c.code}` : `الكود: ${c.code} | القيمة: ${c.price} ج.م`).join('\n');
         const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -3883,17 +3909,17 @@ async function deleteNotification(id) {
 
 async function fetchAdminsList() {
     const tbody = document.getElementById('admins-list-table');
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center p-6 text-gray-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الأدمن...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-gray-400 font-bold"><i class="fa-solid fa-spinner animate-spin"></i> جاري تحميل الأدمن...</td></tr>`;
 
     try {
         const { data: adminsData, error: adminsError } = await _supabase
             .from('admins')
-            .select('id');
+            .select('id, admin_type');
 
         if (adminsError) throw adminsError;
 
         if (!adminsData || adminsData.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="text-center p-6 text-gray-400 font-bold">لا يوجد مسؤولي أدمن حالياً.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-gray-400 font-bold">لا يوجد مسؤولي أدمن حالياً.</td></tr>`;
             return;
         }
 
@@ -3910,6 +3936,7 @@ async function fetchAdminsList() {
             const profile = profilesData.find(p => p.id === admin.id);
             return {
                 id: admin.id,
+                admin_type: admin.admin_type === 'limited' ? 'limited' : 'full',
                 profiles: profile || {}
             };
         });
@@ -3921,6 +3948,12 @@ async function fetchAdminsList() {
                 </td>
                 <td class="p-4 font-mono text-purple-700 font-bold" dir="ltr">${a.profiles?.student_phone || '---'}</td>
                 <td class="p-4 text-gray-600 font-semibold" dir="ltr">${a.profiles?.email || '---'}</td>
+                <td class="p-4 text-center">
+                    ${a.admin_type === 'limited'
+                        ? '<span class="bg-amber-50 text-amber-700 px-2.5 py-1 rounded-lg text-[10px] font-black border border-amber-200"><i class="fa-solid fa-user-lock"></i> محدود</span>'
+                        : '<span class="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg text-[10px] font-black border border-emerald-200"><i class="fa-solid fa-crown"></i> كامل</span>'}
+                    ${isLimitedAdmin() ? '' : `<button onclick="changeAdminType('${a.id}', '${a.admin_type}')" class="block mt-1.5 mx-auto text-[10px] font-bold text-purple-700 hover:underline">تغيير النوع</button>`}
+                </td>
                 <td class="p-4 text-center">
                     <button onclick="setAdminPassword('${a.id}')" class="bg-slate-100 text-slate-700 hover:bg-slate-800 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-slate-200 active:scale-95">
                         <i class="fa-solid fa-key"></i> تغيير الباسورد
@@ -3936,7 +3969,26 @@ async function fetchAdminsList() {
 
     } catch (e) {
         console.error("Fetch Admins Error: ", e);
-        tbody.innerHTML = `<tr><td colspan="5" class="text-center p-6 text-red-500 font-bold">خطأ في جلب بيانات الأدمن.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-red-500 font-bold">خطأ في جلب بيانات الأدمن.</td></tr>`;
+    }
+}
+
+async function changeAdminType(adminId, currentType) {
+    if (isLimitedAdmin()) return;
+    if (window.CURRENT_ADMIN_ID && window.CURRENT_ADMIN_ID === adminId) {
+        showNotification('مينفعش تغيّر نوع حسابك أنت.', 'error');
+        return;
+    }
+    const next = currentType === 'full' ? 'limited' : 'full';
+    const label = next === 'full' ? 'أدمن كامل' : 'أدمن محدود';
+    if (!confirm('تحويل نوع الأدمن ده لـ "' + label + '"؟')) return;
+    try {
+        const { error } = await _supabase.from('admins').update({ admin_type: next }).eq('id', adminId);
+        if (error) throw error;
+        showNotification('تم تحويل النوع لـ ' + label, 'success');
+        fetchAdminsList();
+    } catch (e) {
+        showNotification('فشل تغيير النوع: ' + e.message, 'error');
     }
 }
 
@@ -4009,7 +4061,8 @@ async function createNewAdmin(e) {
             full_name: document.getElementById('newAdminName').value,
             phone: document.getElementById('newAdminPhone').value,
             email: document.getElementById('newAdminEmail').value,
-            password: document.getElementById('newAdminPassword').value
+            password: document.getElementById('newAdminPassword').value,
+            admin_type: isLimitedAdmin() ? 'limited' : ((document.getElementById('newAdminType') || {}).value || 'full')
         });
         showNotification('تم إنشاء الأدمن. يقدر يسجل دخول دلوقتي. 👑', 'success');
         e.target.reset();
@@ -4035,7 +4088,8 @@ async function setAdminPassword(adminId) {
 
 async function promoteToAdmin(userId) {
     try {
-        const { error } = await _supabase.from('admins').insert({ id: userId });
+        const adminType = isLimitedAdmin() ? 'limited' : ((document.getElementById('newAdminType') || {}).value || 'full');
+        const { error } = await _supabase.from('admins').insert({ id: userId, admin_type: adminType });
         if (error) throw error;
         showNotification('تم ترقية المستخدم إلى أدمن بنجاح! 👑', 'success');
         fetchAdminsList();
