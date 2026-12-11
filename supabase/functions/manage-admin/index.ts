@@ -19,7 +19,12 @@ serve(async (req) => {
     const { data: { user }, error: uErr } = await sb.auth.getUser(token)
     if (uErr || !user) return json({ error: 'برجاء تسجيل الدخول أولاً.' }, 401)
 
-    const { data: adminRow } = await sb.from('admins').select('id, admin_type').eq('id', user.id).maybeSingle()
+    let { data: adminRow, error: adminErr } = await sb.from('admins').select('id, admin_type').eq('id', user.id).maybeSingle()
+    if (adminErr) {
+      // عمود نوع الأدمن لسه مش موجود على السيرفر
+      const basic = await sb.from('admins').select('id').eq('id', user.id).maybeSingle()
+      adminRow = basic.data
+    }
     if (!adminRow) return json({ error: 'ده الإجراء للأدمن فقط.' }, 403)
     const callerIsFull = adminRow.admin_type !== 'limited'
 
