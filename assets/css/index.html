@@ -605,6 +605,8 @@
         let isAdminEditMode = false;
         let draggedCourseIndex = null;
         let activeLiveRoom = null;
+        let courseAuthStatus = 'loading';
+        let courseAuthUser = null;
 
         document.addEventListener('DOMContentLoaded', () => {
             // ضبط أيقونة زر الوضع الليلي حسب الحالة الحالية عند تحميل الصفحة
@@ -840,6 +842,20 @@
             setTimeout(() => modal.classList.add('hidden'), 300);
         }
 
+        async function getUserWithTimeout() {
+            let timeoutId;
+            try {
+                return await Promise.race([
+                    supabaseClient.auth.getUser(),
+                    new Promise((_, reject) => {
+                        timeoutId = setTimeout(() => reject(new Error('Auth request timed out')), 10000);
+                    })
+                ]);
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+
         async function checkUserAuth() {
             const desktopAuthContainer = document.getElementById('auth-buttons-desktop');
             const mobileAuthContainer = document.getElementById('auth-buttons-mobile');
@@ -859,9 +875,14 @@
             ];
 
             try {
-                const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+                courseAuthStatus = 'loading';
+                courseAuthUser = null;
+                renderCoursesUI();
+                const { data: { user }, error: userError } = await getUserWithTimeout();
 
-                if (userError) console.error("Auth User Error:", userError);
+                if (userError) throw userError;
+                courseAuthUser = user || null;
+                courseAuthStatus = user ? 'signed-in' : 'signed-out';
 
                 if (user) {
                     protectedLinks.forEach(link => { if(link) link.classList.remove('hidden'); });
@@ -941,9 +962,12 @@
 
                 // تحديث أزرار البث المباشر بحسب حالة تسجيل الدخول الجديدة
                 checkLiveStatus();
+                await renderCoursesUI();
 
             } catch (err) {
+                if (courseAuthStatus === 'loading') courseAuthStatus = 'error';
                 console.error("Auth Pipeline Error:", err);
+                renderCoursesUI();
             }
         }
 
@@ -1158,7 +1182,7 @@
             const container = document.getElementById('courses-container');
             if (!container || !cachedCourses) return;
 
-            const { data: { user } } = await supabaseClient.auth.getUser();
+            const user = courseAuthUser;
             let userSubscriptions = [];
             let pendingCourseIds = [];
 
@@ -1213,7 +1237,13 @@
                 'sec1': 'text-blue-600 bg-blue-50', 'sec2': 'text-indigo-600 bg-indigo-50', 'sec3': 'text-orange-600 bg-orange-50'
             };
 
-            container.innerHTML = cachedCourses.map((course, index) => {
+            const authStatusHTML = courseAuthStatus === 'error'
+                ? `<div class="col-span-full flex flex-col sm:flex-row items-center justify-center gap-3 text-center text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 font-bold"><span>تعذر التحقق من تسجيل الدخول. يمكنك تصفح المحاضرات، أعد المحاولة.</span><button onclick="checkUserAuth()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black">إعادة المحاولة</button></div>`
+                : courseAuthStatus === 'loading'
+                    ? `<div class="col-span-full text-center text-gray-500 dark:text-gray-400 font-bold py-3">تم تحميل المحاضرات، جارٍ التحقق من تسجيل الدخول...</div>`
+                    : '';
+
+            container.innerHTML = authStatusHTML + cachedCourses.map((course, index) => {
                 const stage = normalizeStage(course.stage); // استخدام الدالة لتوحيد الصيغة 
                 const currentGradient = gradients[stage] || 'from-emerald-600 to-teal-800';
                 const currentIcon = icons[stage] || 'fa-book-open';
