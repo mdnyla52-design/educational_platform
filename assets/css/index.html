@@ -967,6 +967,15 @@
             } catch (err) {
                 if (courseAuthStatus === 'loading') courseAuthStatus = 'error';
                 console.error("Auth Pipeline Error:", err);
+                // لو فحص الدخول فشل (شبكة/توكن): بنتعامل كزائر عشان الزائر مايتحرمش من زرار ركن المذكرات وروابط الدخول
+                try {
+                    const g = document.getElementById('guest-cta-section');
+                    if (g) g.classList.remove('hidden');
+                    const d = document.getElementById('auth-buttons-desktop');
+                    if (d && !d.innerHTML.trim()) d.innerHTML = '<a href="login.html" class="text-gray-700 hover:text-emerald-600 font-bold px-3 sm:px-4 py-2 sm:py-2.5 transition-all duration-300 text-xs sm:text-sm">تسجيل الدخول</a><a href="signup.html" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 sm:px-6 py-2 sm:py-3 rounded-lg sm:rounded-xl shadow-md hover:shadow-lg hover:shadow-emerald-200 transition-all duration-300 text-xs sm:text-sm">إنشاء حساب جديد</a>';
+                    const m = document.getElementById('auth-buttons-mobile');
+                    if (m && !m.innerHTML.trim()) m.innerHTML = '<a href="login.html" class="text-center text-gray-700 py-3 rounded-xl border border-gray-200 text-sm">تسجيل الدخول</a><a href="signup.html" class="text-center bg-emerald-600 text-white py-3 rounded-xl text-sm">إنشاء حساب</a>';
+                } catch (e2) {}
                 renderCoursesUI();
             }
         }
