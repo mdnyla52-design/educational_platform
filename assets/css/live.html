@@ -75,46 +75,38 @@
     <link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
     <script defer src="/js/pwa.js"></script>
 </head>
-<body class="text-slate-100 min-h-screen flex flex-col antialiased selection:bg-red-500 selection:text-white">
+<body class="min-h-screen text-slate-800 antialiased">
 
-    <!-- الهيدر العلوي للمنصة -->
-    <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur-md px-4 sm:px-6 py-3.5 flex items-center justify-between sticky top-0 z-50 shadow-xl">
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 via-red-500 to-amber-500 flex items-center justify-center shadow-lg shadow-red-600/25">
-                <i class="fa-solid fa-tv text-lg text-white"></i>
+    <!-- الهيدر: هوية المنصة + رجوع + حالة البث -->
+    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-100 shadow-sm">
+        <div class="max-w-[1500px] mx-auto px-3 sm:px-5 py-2.5 flex items-center gap-2.5 sm:gap-3">
+            <a href="student-dashboard.html" class="bg-gray-100 hover:bg-gray-200 text-slate-700 text-[11px] sm:text-xs font-black px-3 py-2 rounded-xl transition-colors whitespace-nowrap">→ رجوع</a>
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm flex-shrink-0">
+                <i class="fa-solid fa-tower-broadcast"></i>
             </div>
-            <div>
-                <h1 class="text-base sm:text-lg font-black tracking-wide text-white flex items-center gap-2">
-                    المنصة التعليمية الذكية
-                </h1>
-                <p class="text-[11px] text-slate-400 font-semibold">استديو المشغل المباشر الخاص بالمنصة</p>
+            <div class="flex-1 min-w-0">
+                <h1 class="font-black text-[13px] sm:text-sm text-slate-900 truncate">الحصة المباشرة</h1>
+                <p class="text-[10px] font-bold text-gray-400 truncate">منصة العلم والإيمان · مستر مجدي شافعي</p>
             </div>
-        </div>
-        
-        <!-- شارة حالة البث ومعداد المشاهدين -->
-        <div class="flex items-center gap-3">
-            <div id="liveBadgeContainer" class="hidden flex items-center gap-2 bg-red-950/60 border border-red-500/40 px-3.5 py-1.5 rounded-full shadow-inner">
-                <span class="w-2.5 h-2.5 rounded-full bg-red-500 live-pulse"></span>
-                <span class="text-xs font-black text-red-400 tracking-wider">مباشر الآن</span>
+            <div id="liveBadgeContainer" class="hidden flex items-center gap-2 bg-red-50 border border-red-200 px-3 py-1.5 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-red-500 live-pulse"></span>
+                <span class="text-[11px] font-black text-red-600">مباشر الآن</span>
             </div>
-
-            <div id="viewerCountBadge" class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700/60 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300">
-                <i class="fa-solid fa-users text-red-500"></i>
-                <span id="viewerNum" class="font-mono text-white">0</span>
+            <div id="viewerCountBadge" class="flex items-center gap-1.5 bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-600">
+                <i class="fa-solid fa-users text-emerald-600"></i>
+                <span id="viewerNum" class="font-mono text-slate-900">0</span>
             </div>
         </div>
     </header>
 
     <!-- الجسم الرئيسي لغرفة البث -->
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-4 overflow-hidden">
-        
-        <!-- قسم الفيديو والمشغل المخصص (3/4 المساحة) -->
-        <div class="lg:col-span-3 p-3 sm:p-5 lg:p-6 flex flex-col gap-5 overflow-y-auto max-h-[calc(100vh-67px)]">
-            
-            <!-- =================== مشغل البث المباشر الاحترافي الفاخر =================== -->
-            <div id="customPlayerContainer" class="relative aspect-video w-full bg-slate-950 rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-800/80 shadow-2xl group select-none">
-                
-                <!-- حاوية المحتوى المرئي بالفيديو (تتيح التكبير والزوم) -->
+    <main class="max-w-[1500px] mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
+
+        <!-- قسم الفيديو والمعلومات (3/4 المساحة) -->
+        <div class="lg:col-span-3 space-y-4 min-w-0">
+
+            <div id="customPlayerContainer" class="relative aspect-video w-full bg-slate-950 rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200 shadow-lg group select-none">
+
                 <div id="videoScaleWrapper" class="w-full h-full relative overflow-hidden flex items-center justify-center transition-transform duration-300 ease-out transform scale-100">
                     <div id="remoteVideoPlayer" class="w-full h-full flex items-center justify-center bg-black"></div>
                 </div>
@@ -122,81 +114,62 @@
                 <!-- طبقة حماية شفافة تمنع الضغط المباشر على فيديو يوتيوب -->
                 <div id="clickOverlay" onclick="PlayerController.togglePlay()" class="absolute inset-0 z-10 cursor-pointer"></div>
 
-                <!-- إسكرينة المعاينة وبداية البث (Poster Screen Overlay) -->
+                <!-- إسكرينة المعاينة وبداية البث -->
                 <div id="posterScreen" class="absolute inset-0 z-20 bg-slate-950/90 flex flex-col items-center justify-center bg-cover bg-center transition-all duration-500" style="background-image: url('https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=1200&auto=format&fit=crop');">
                     <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-md"></div>
                     <div class="relative z-10 flex flex-col items-center text-center p-6 max-w-lg">
-                        <button onclick="PlayerController.startStream()" class="w-20 h-20 rounded-full bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white flex items-center justify-center text-2xl shadow-2xl shadow-red-600/50 transition transform hover:scale-110 active:scale-95 mb-4 group/btn">
-                            <i class="fa-solid fa-play mr-1 group-hover/btn:scale-110 transition"></i>
+                        <button onclick="PlayerController.startStream()" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center text-xl sm:text-2xl shadow-2xl shadow-emerald-900/40 transition transform hover:scale-110 active:scale-95 mb-4">
+                            <i class="fa-solid fa-play mr-1"></i>
                         </button>
-                        <h3 id="posterTitle" class="text-xl sm:text-2xl font-black text-white">بدء مشاهدة البث المباشر</h3>
-                        <p id="posterSub" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">انقر على الزر أعلاه للبدء بالبث ومشاهدة الحصة داخل مشغل المنصة المخصص.</p>
+                        <h3 id="posterTitle" class="text-lg sm:text-2xl font-black text-white">بدء مشاهدة البث المباشر</h3>
+                        <p id="posterSub" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">اضغط على الزر أعلاه للبدء ومشاهدة الحصة داخل مشغل المنصة.</p>
                     </div>
                 </div>
 
-                <!-- واجهة التوقف في حالة عدم وجود بث مباشر -->
+                <!-- واجهة التوقف في حالة عدم وجود بث -->
                 <div id="offlinePlaceholder" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/95 transition-all duration-500 hidden">
-                    <div class="w-20 h-20 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center mb-4 text-slate-600 shadow-2xl">
-                        <i class="fa-solid fa-podcast text-4xl"></i>
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center mb-4 text-slate-500 shadow-2xl">
+                        <i class="fa-solid fa-podcast text-3xl sm:text-4xl"></i>
                     </div>
-                    <h3 id="offlineTitle" class="text-lg sm:text-xl font-bold text-slate-200">البث المباشر مغلق حالياً</h3>
-                    <p id="offlineDesc" class="text-xs sm:text-sm text-slate-400 mt-1.5 text-center px-6 max-w-md leading-relaxed">
+                    <h3 id="offlineTitle" class="text-base sm:text-xl font-bold text-slate-200">البث المباشر مغلق حالياً</h3>
+                    <p id="offlineDesc" class="text-[11px] sm:text-sm text-slate-400 mt-1.5 text-center px-6 max-w-md leading-relaxed">
                         يرجى الانتظار لحين بدء المعلم الحصة المباشرة من لوحة التحكم.
                     </p>
                 </div>
 
-                <!-- =================== شريط التحكم الخاص بالمنصة (Custom Controls) =================== -->
+                <!-- شريط التحكم الخاص بالمنصة -->
                 <div id="customControlsBar" class="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent p-3 sm:p-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col gap-2">
-                    
-                    <!-- شريط التقديم والـ Seek Bar الاحترافي -->
+
                     <div class="relative w-full flex items-center group/progress cursor-pointer">
-                        <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" 
-                               class="w-full h-1.5 bg-slate-700/80 rounded-lg appearance-none cursor-pointer accent-red-500 hover:h-2.5 transition-all" 
-                               oninput="PlayerController.onSeekInput(this.value)" 
+                        <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1"
+                               class="w-full h-1.5 bg-slate-700/80 rounded-lg appearance-none cursor-pointer accent-emerald-500 hover:h-2.5 transition-all"
+                               oninput="PlayerController.onSeekInput(this.value)"
                                onchange="PlayerController.onSeekChange(this.value)">
                     </div>
 
-                    <!-- زراير التحكم والتفاعل -->
-                    <div class="flex items-center justify-between">
-                        
-                        <!-- القسم الأيمن: تشغيل، تقديم، تأخير والوقت -->
-                        <div class="flex items-center gap-3">
-                            <!-- زر التشغيل والإيقاف المؤقت -->
-                            <button onclick="PlayerController.togglePlay()" class="text-white hover:text-red-500 transition text-base w-8 h-8 flex items-center justify-center bg-slate-800/60 hover:bg-slate-700/80 rounded-xl border border-slate-700/50">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2 sm:gap-3">
+                            <button onclick="PlayerController.togglePlay()" class="text-white hover:text-emerald-400 transition text-base w-8 h-8 flex items-center justify-center bg-slate-800/60 hover:bg-slate-700/80 rounded-xl border border-slate-700/50">
                                 <i id="playIcon" class="fa-solid fa-play"></i>
                             </button>
-
-                            <!-- تأخير 10 ثوانٍ -->
-                            <button onclick="PlayerController.seekRelative(-10)" title="تأخير 10 ثوانٍ" class="text-slate-300 hover:text-white transition text-xs flex items-center gap-1 bg-slate-800/40 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700/40">
+                            <button onclick="PlayerController.seekRelative(-10)" title="تأخير 10 ثوانٍ" class="text-slate-300 hover:text-white transition text-[11px] flex items-center gap-1 bg-slate-800/40 hover:bg-slate-800 px-2 py-1.5 rounded-lg border border-slate-700/40">
                                 <i class="fa-solid fa-rotate-left text-[10px]"></i> 10s
                             </button>
-
-                            <!-- تقديم 10 ثوانٍ -->
-                            <button onclick="PlayerController.seekRelative(10)" title="تقديم 10 ثوانٍ" class="text-slate-300 hover:text-white transition text-xs flex items-center gap-1 bg-slate-800/40 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700/40">
+                            <button onclick="PlayerController.seekRelative(10)" title="تقديم 10 ثوانٍ" class="text-slate-300 hover:text-white transition text-[11px] flex items-center gap-1 bg-slate-800/40 hover:bg-slate-800 px-2 py-1.5 rounded-lg border border-slate-700/40">
                                 10s <i class="fa-solid fa-rotate-right text-[10px]"></i>
                             </button>
-
-                            <!-- توقيت البث -->
                             <span class="text-[11px] text-slate-300 font-mono bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-800">
                                 <span id="currentTime">00:00</span> / <span id="durationTime">00:00</span>
                             </span>
                         </div>
-
-                        <!-- القسم الأيسر: زوم المحتوى، الصوت، وتكبير الشاشة -->
-                        <div class="flex items-center gap-2.5">
-                            
-                            <!-- زر تكبير المحتوى الداخلي الخاص بالمنصة -->
-                            <button onclick="PlayerController.toggleZoom()" title="تكبير/تكيف المحتوى داخل المنصة" class="text-slate-200 hover:text-white transition text-xs px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 font-bold flex items-center gap-1.5">
-                                <i class="fa-solid fa-magnifying-glass-plus text-amber-400"></i> 
+                        <div class="flex items-center gap-2 sm:gap-2.5">
+                            <button onclick="PlayerController.toggleZoom()" title="تكبير/تكيف المحتوى" class="text-slate-200 hover:text-white transition text-[11px] px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-magnifying-glass-plus text-emerald-400"></i>
                                 <span id="zoomLabel" class="text-[11px]">زوم 100%</span>
                             </button>
-
-                            <!-- زر كتم/تشغيل الصوت -->
                             <button onclick="PlayerController.toggleMute()" class="text-slate-300 hover:text-white transition text-sm w-8 h-8 flex items-center justify-center bg-slate-800/60 rounded-xl border border-slate-700/50">
                                 <i id="volumeIcon" class="fa-solid fa-volume-high"></i>
                             </button>
-
-                            <!-- زر الشاشة الكاملة للمنصة -->
                             <button onclick="PlayerController.toggleFullscreen()" title="تكبير الشاشة بالكامل" class="text-slate-300 hover:text-white transition text-sm w-8 h-8 flex items-center justify-center bg-slate-800/60 rounded-xl border border-slate-700/50">
                                 <i id="fullscreenIcon" class="fa-solid fa-expand"></i>
                             </button>
@@ -205,77 +178,69 @@
                 </div>
 
             </div>
-            <!-- ========================================================================= -->
 
             <!-- معلومات الحصة والوصف -->
-            <div class="bg-slate-900/40 border border-slate-800/80 p-5 rounded-2xl sm:rounded-3xl backdrop-blur-sm">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-800/60">
-                    <div>
-                        <div class="flex items-center gap-2 mb-1.5">
-                            <span id="courseBadge" class="bg-red-500/10 border border-red-500/20 text-red-400 text-[11px] font-extrabold px-2.5 py-0.5 rounded-md">حصة مباشرة</span>
-                            <span id="streamStatusText" class="text-xs font-semibold text-slate-500">جاري التحقق...</span>
+            <div class="bg-white border border-gray-100 p-5 rounded-2xl sm:rounded-3xl shadow-sm">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-gray-100">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                            <span id="courseBadge" class="bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-md">حصة مباشرة</span>
+                            <span id="streamStatusText" class="text-xs font-semibold text-gray-400">جاري التحقق...</span>
                         </div>
-                        <h2 id="streamTitle" class="text-lg sm:text-xl font-black text-white leading-snug">جاري تحميل عنوان الحصة...</h2>
-                        
-                        <div class="flex items-center gap-4 mt-3 text-xs text-slate-400 font-semibold">
-                            <span class="flex items-center gap-1.5 text-slate-300">
-                                <i class="fa-solid fa-user-circle text-red-500 text-sm"></i>
+                        <h2 id="streamTitle" class="text-lg sm:text-xl font-black text-slate-900 leading-snug">جاري تحميل عنوان الحصة...</h2>
+
+                        <div class="flex items-center gap-3 mt-3 text-xs text-gray-500 font-semibold flex-wrap">
+                            <span class="flex items-center gap-1.5 text-slate-700">
+                                <i class="fa-solid fa-user-circle text-emerald-600 text-sm"></i>
                                 <span id="hostName">محاضر المنصة</span>
                             </span>
-                            <span class="w-1.5 h-1.5 rounded-full bg-slate-700"></span>
-                            <span id="streamTime" class="flex items-center gap-1.5 text-slate-400">
-                                <i class="fa-solid fa-clock text-slate-500"></i>
+                            <span class="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
+                            <span id="streamTime" class="flex items-center gap-1.5 text-gray-500">
+                                <i class="fa-solid fa-clock text-gray-400"></i>
                                 <span id="streamDateText">تفاعلي مباشر</span>
                             </span>
                         </div>
                     </div>
 
-                    <!-- زر تحديث البث -->
-                    <button onclick="reloadStream()" class="bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 hover:text-white text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700/50 transition flex items-center justify-center gap-2 self-start md:self-auto active:scale-95">
-                        <i class="fa-solid fa-rotate text-amber-400"></i> تحديث البث
+                    <button onclick="reloadStream()" class="bg-gray-100 hover:bg-gray-200 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl border border-gray-200 transition flex items-center justify-center gap-2 self-start md:self-auto active:scale-95 whitespace-nowrap">
+                        <i class="fa-solid fa-rotate text-emerald-600"></i> تحديث البث
                     </button>
                 </div>
 
-                <!-- التفاصيل والوصف -->
                 <div>
-                    <h4 class="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <i class="fa-solid fa-circle-info text-red-500"></i> التفاصيل والمحاور:
+                    <h4 class="text-xs font-extrabold text-gray-400 mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-emerald-600"></i> التفاصيل والمحاور:
                     </h4>
-                    <p id="streamDescription" class="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
+                    <p id="streamDescription" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
                         جاري تحميل تفاصيل ومحاور الحصة المباشرة...
                     </p>
                 </div>
             </div>
         </div>
 
-        <!-- قسم المحادثة الفورية (Live Chat) -->
-        <div class="lg:col-span-1 border-t lg:border-t-0 lg:border-r border-slate-800/80 bg-slate-900/30 flex flex-col h-[550px] lg:h-[calc(100vh-67px)] backdrop-blur-md">
-            
-            <!-- هيدر الدردشة -->
-            <div class="p-3.5 px-4 border-b border-slate-800/80 bg-slate-900/70 flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></div>
-                    <span class="font-black text-xs sm:text-sm text-white tracking-wide">الدردشة التفاعلية</span>
+        <!-- قسم الدردشة التفاعلية -->
+        <div class="lg:col-span-1 bg-white border border-gray-100 rounded-3xl shadow-sm flex flex-col h-[460px] lg:h-[calc(100vh-110px)] lg:sticky lg:top-[74px] overflow-hidden w-full">
+
+            <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-white">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="font-black text-xs sm:text-sm text-slate-900">الدردشة التفاعلية</span>
                 </div>
-                <span id="chatStatusBadge" class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-extrabold px-2 py-0.5 rounded-md">
-                    مباشر
-                </span>
+                <span id="chatStatusBadge" class="bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold px-2 py-0.5 rounded-md">مباشر</span>
             </div>
 
-            <!-- حاوية الرسائل -->
-            <div id="chatMessages" class="flex-1 p-3.5 space-y-3 overflow-y-auto chat-container">
-                <div class="bg-slate-800/30 p-3 rounded-2xl border border-slate-800/60 text-center">
-                    <i class="fa-solid fa-shield-halved text-red-500 text-base mb-1"></i>
-                    <p class="text-[11px] text-slate-400 leading-relaxed">مرحباً بك في البث! يرجى الالتزام بالآداب العامة وطرح الأسئلة المتعلقة بالمادة فقط.</p>
+            <div id="chatMessages" class="flex-1 p-3.5 space-y-3 overflow-y-auto chat-container bg-[#f8fafc]">
+                <div class="bg-white p-3 rounded-2xl border border-gray-100 text-center">
+                    <i class="fa-solid fa-shield-halved text-emerald-600 text-base mb-1"></i>
+                    <p class="text-[11px] text-gray-500 leading-relaxed">مرحباً بك في البث! يرجى الالتزام بالآداب العامة وطرح الأسئلة المتعلقة بالمادة فقط.</p>
                 </div>
             </div>
 
-            <!-- إرسال رسالة -->
-            <div class="p-3 border-t border-slate-800/80 bg-slate-900/80">
+            <div class="p-3 border-t border-gray-100 bg-white">
                 <form id="chatForm" class="flex items-center gap-2" onsubmit="sendStudentChatMessage(event)">
                     <input type="text" id="chatInput" placeholder="اكتب سؤالك هنا..." required autocomplete="off" maxlength="300"
-                           class="flex-1 bg-slate-950/90 border border-slate-800 focus:border-red-500 focus:ring-1 focus:ring-red-500/30 text-slate-100 text-xs sm:text-sm rounded-xl px-3.5 py-2.5 outline-none transition placeholder:text-slate-600">
-                    <button type="submit" id="sendBtn" class="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white w-10 h-10 rounded-xl flex items-center justify-center shadow-lg shadow-red-600/20 transition active:scale-95 flex-shrink-0 disabled:opacity-50">
+                           class="flex-1 bg-gray-50 border border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-slate-800 text-xs sm:text-sm rounded-xl px-3.5 py-2.5 outline-none transition placeholder:text-gray-400">
+                    <button type="submit" id="sendBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white w-10 h-10 rounded-xl flex items-center justify-center shadow-sm transition active:scale-95 flex-shrink-0 disabled:opacity-50">
                         <i class="fa-solid fa-paper-plane transform rotate-180 text-xs"></i>
                     </button>
                 </form>
