@@ -25,7 +25,7 @@
 
 <header class="hero-bg text-white px-4 pt-4 pb-10">
   <div class="max-w-2xl mx-auto flex items-center gap-3">
-    <a href="student-dashboard.html" class="bg-white/10 hover:bg-white/20 text-white text-xs font-black px-3.5 py-2 rounded-xl transition-colors">→ رجوع</a>
+    <a href="corner.html" class="bg-white/10 hover:bg-white/20 text-white text-xs font-black px-3.5 py-2 rounded-xl transition-colors">→ رجوع</a>
     <span class="text-xl">📚</span>
     <h1 class="font-black text-sm flex-1">ركن المذكرات</h1>
   </div>
@@ -37,6 +37,10 @@
 
 <main class="max-w-2xl mx-auto px-4 -mt-5 pb-10 space-y-5">
   <div class="space-y-2">
+    <div class="relative">
+      <input id="q" type="search" placeholder="ابحث باسم المذكرة..." class="w-full bg-white border border-gray-200 rounded-2xl px-4 py-3 pr-10 text-xs font-bold text-gray-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+      <span class="absolute top-1/2 right-3.5 -translate-y-1/2 text-gray-300 text-sm">🔎</span>
+    </div>
     <div id="stageChips" class="flex gap-2 flex-wrap"></div>
     <div id="termChips" class="flex gap-2 flex-wrap"></div>
   </div>
@@ -55,12 +59,15 @@ const app = document.getElementById('app');
 const stageChips = document.getElementById('stageChips');
 const termChips = document.getElementById('termChips');
 const loginHint = document.getElementById('loginHint');
+const searchBox = document.getElementById('q');
 const STAGES = ['الصف الأول الإعدادي','الصف الثاني الإعدادي','الصف الثالث الإعدادي','الصف الأول الثانوي','الصف الثاني الثانوي','الصف الثالث الثانوي'];
 const TERMS = ['الترم الأول','الترم الثاني'];
 const NO_TERM = 'الصف الثالث الثانوي';
 const KIND = { pdf: '📄 ملف PDF', link: '🔗 رابط', html: '🧩 صفحة تفاعلية', exam: '📝 امتحان مسابقة' };
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-let PAGES = [], STAGE = 'all', TERM = 'all';
+// بحث عربي بسيط: توحيد الألف والياء والتاء المربوطة وشيل التشكيل
+function norm(s){return String(s==null?'':s).toLowerCase().replace(/[\u064B-\u0652\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
+let PAGES = [], STAGE = 'all', TERM = 'all', Q = '', COURSES = {};
 
 function drawChips(){
   const mk = (box, defs, cur, cb) => {
@@ -80,10 +87,12 @@ function drawChips(){
 
 function draw(){
   let list = PAGES.slice();
-  if (STAGE !== 'all') list = list.filter(p => p.stage === STAGE);
+  // مذكرات "كل الصفوف" (من غير صف) بتظهر مع أي صف مختار - سواء الطالب داخل أو زائر
+  if (STAGE !== 'all') list = list.filter(p => !p.stage || p.stage === STAGE);
   if (TERM !== 'all') list = list.filter(p => !p.term || p.term === TERM);
+  if (Q) list = list.filter(p => norm(p.title).indexOf(norm(Q)) > -1);
   if (!list.length) {
-    app.innerHTML = '<div class="rise col-span-full text-center py-16 space-y-3"><div class="text-4xl">📭</div><p class="font-black text-gray-400 text-sm">مفيش مذكرات هنا حاليًا.</p></div>';
+    app.innerHTML = '<div class="rise col-span-full text-center py-16 space-y-3"><div class="text-4xl">📭</div><p class="font-black text-gray-400 text-sm">'+(Q?'مفيش مذكرة بالاسم ده - جرّب كلمة تانية.':'مفيش مذكرات هنا حاليًا.')+'</p></div>';
     return;
   }
   app.innerHTML = list.map((p, i) =>
@@ -92,11 +101,15 @@ function draw(){
       '<div class="font-black text-gray-950 text-xs leading-snug line-clamp-2">' + esc(p.title) + '</div>' +
       '<div class="text-[9px] font-bold text-gray-400 flex flex-wrap gap-x-2 gap-y-1">' +
         '<span>' + (KIND[p.kind] || esc(p.kind)) + '</span>' +
-        '<span class="text-emerald-500">' + esc(p.stage || '') + (p.term ? ' • ' + esc(p.term) : '') + '</span>' +
+        '<span class="text-emerald-500">' + esc(p.stage || 'كل الصفوف') + (p.term ? ' • ' + esc(p.term) : '') + '</span>' +
+        (p.course_id && COURSES[p.course_id] ? '<span class="text-blue-500">📘 ' + esc(COURSES[p.course_id]) + '</span>' : '') +
+        (Number(p.downloads) > 0 ? '<span class="text-gray-400">⬇️ ' + Number(p.downloads) + '</span>' : '') +
       '</div>' +
     '</a>'
   ).join('');
 }
+
+searchBox.addEventListener('input', () => { Q = searchBox.value || ''; draw(); });
 
 (async function(){
   try {
@@ -107,9 +120,14 @@ function draw(){
     } else {
       loginHint.classList.remove('hidden');
     }
-    const res = await sb.from('corner_pages').select('id, title, emoji, kind, stage, term, sort_order')
+    const res = await sb.from('corner_pages').select('*')
       .eq('category', 'notes').eq('is_active', true).order('sort_order', { ascending: true });
     PAGES = res.data || [];
+    // أسماء الكورسات المربوطة (لو فيه مذكرات مربوطة بكورسات)
+    if (PAGES.some(p => p.course_id)) {
+      const cr = await sb.from('courses').select('id, title');
+      (cr.data || []).forEach(c => { COURSES[c.id] = c.title; });
+    }
     drawChips();
     draw();
   } catch (e) {
