@@ -2,7 +2,7 @@
 (function () {
   var E = function (s) { return escapeHtml(s == null ? '' : String(s)); };
   var items = [], editId = null, pickedFiles = [], fCat = '', fStage = '', fTerm = '', fSearch = '';
-  var COURSES = [], HAS_DOWNLOADS = false, HAS_COURSE = false, colsChecked = false;
+  var COURSES = [], HAS_DOWNLOADS = false, HAS_COURSE = false, HAS_PRICE = false, HAS_TOKEN = false, HAS_DESC = false, HAS_PURCHASES = false, colsChecked = false;
   var inp = 'w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30';
   var btn = 'px-3.5 py-2.5 rounded-xl text-xs font-black active:scale-95 transition-all ';
   var STAGES = ['الصف الأول الإعدادي', 'الصف الثاني الإعدادي', 'الصف الثالث الإعدادي', 'الصف الأول الثانوي', 'الصف الثاني الثانوي', 'الصف الثالث الثانوي'];
@@ -56,8 +56,10 @@
     if (colsChecked) return;
     colsChecked = true;
     try {
-      var r = await _supabase.from('corner_pages').select('downloads,course_id').limit(1);
-      if (!r.error) { HAS_DOWNLOADS = true; HAS_COURSE = true; }
+      var r = await _supabase.from('corner_pages').select('downloads,course_id,price,public_token,description').limit(1);
+      if (!r.error) { HAS_DOWNLOADS = true; HAS_COURSE = true; HAS_PRICE = true; HAS_TOKEN = true; HAS_DESC = true; }
+      var t = await _supabase.from('note_purchases').select('id').limit(1);
+      HAS_PURCHASES = !t.error;
     } catch (e) { }
   }
   async function loadCourses() {
@@ -65,6 +67,10 @@
       var r = await _supabase.from('courses').select('id,title,stage,term').order('sort_order', { ascending: true });
       COURSES = r.error ? [] : (r.data || []);
     } catch (e) { COURSES = []; }
+  }
+  function genToken() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '').slice(0, 20); } catch (e) { }
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   }
   function courseName(id) {
     var c = COURSES.find(function (x) { return String(x.id) === String(id); });
@@ -131,6 +137,9 @@
       '<div class="mt-3" id="cn-file-box"><label class="text-[11px] font-bold text-gray-500">الملف (HTML أو PDF)</label><input id="cn-file" type="file" accept=".html,.htm,.pdf" multiple class="' + inp + '" onchange="CornerAdmin.pickFile(this)">' +
       '<p id="cn-file-hint" class="text-[10px] font-bold text-gray-400 mt-1">تقدر تختار أكتر من ملف مرة واحدة - كل ملف هيتضاف كمذكرة لوحده باسمه.</p>' +
       (b && b.kind !== 'link' ? '<p class="text-[10px] font-bold text-gray-400 mt-1">الملف الحالي محفوظ - ارفع ملف جديد فقط لو عاوز تغيره.</p>' : '') + '</div>' +
+      (HAS_DESC ? '<div class="mt-3"><label class="text-[11px] font-bold text-gray-500">وصف قصير (يظهر في صفحة المذكرة)</label><textarea id="cn-desc" rows="2" class="' + inp + '" placeholder="مثال: مذكرة شاملة على الوحدة الأولى">' + E(b ? (b.description || '') : '') + '</textarea></div>' : '') +
+      (HAS_PRICE ? '<div class="grid grid-cols-2 gap-3 mt-3"><div><label class="text-[11px] font-bold text-gray-500">السعر</label><select id="cn-paid" class="' + inp + '" onchange="CornerAdmin.priceUI()"><option value="0"' + (!b || !Number(b.price) ? ' selected' : '') + '>مجانية</option><option value="1"' + (b && Number(b.price) ? ' selected' : '') + '>مدفوعة</option></select></div>' +
+        '<div id="cn-price-box"' + (b && Number(b.price) ? '' : ' style="display:none"') + '><label class="text-[11px] font-bold text-gray-500">السعر (جنيه)</label><input id="cn-price" type="number" min="0" step="1" class="' + inp + '" value="' + (b && Number(b.price) ? Number(b.price) : '') + '"></div></div>' : '') +
       '<div class="mt-3" id="cn-url-box" style="display:none"><label class="text-[11px] font-bold text-gray-500">الرابط</label><input id="cn-url" dir="ltr" class="' + inp + '" value="' + E(b && b.kind === 'link' ? b.url : '') + '" placeholder="https://..."></div>' +
       '<div class="mt-3" id="cn-exam-box" style="display:none">' +
       (b && b.kind === 'exam' ? '<p class="text-[10px] font-bold text-gray-400">أسئلة الامتحان محفوظة ومش بتتعدل من هنا - تقدر تعدل العنوان والمدة والصف والترم بس. لو عاوز أسئلة مختلفة امسح الامتحان ده واعمل واحد جديد.</p>' :
@@ -183,7 +192,10 @@
         ((x.category || 'challenge') === 'challenge' ? '<button onclick="CornerAdmin.results(' + x.id + ')" class="' + btn + 'bg-violet-50 text-violet-700 border border-violet-200">🏆 النتائج</button>' : '') +
         '<button onclick="CornerAdmin.edit(' + x.id + ')" class="' + btn + 'bg-amber-50 text-amber-700 border border-amber-200">تعديل</button>' +
         '<button onclick="CornerAdmin.toggle(' + x.id + ',' + (!x.is_active) + ')" class="' + btn + (x.is_active ? 'bg-gray-100 text-gray-600' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') + '">' + (x.is_active ? 'إخفاء' : 'إظهار') + '</button>' +
+        '<button onclick="CornerAdmin.copyLink(' + x.id + ')" class="' + btn + 'bg-emerald-50 text-emerald-700 border border-emerald-200">🔗 نسخ اللينك</button>' +
+        (HAS_PURCHASES && Number(x.price) > 0 ? '<button onclick="CornerAdmin.purchases(' + x.id + ')" class="' + btn + 'bg-amber-50 text-amber-700 border border-amber-200">🛒 طلبات الشراء</button>' : '') +
         '<button onclick="CornerAdmin.del(' + x.id + ')" class="' + btn + 'bg-red-50 text-red-600 border border-red-200">حذف</button>' +
+        '<div id="cn-buy-' + x.id + '" class="w-full"></div>' +
         '<div id="cn-res-' + x.id + '" class="w-full"></div>' +
         '</div>';
     }).join('') : '<div class="p-6 text-center text-gray-400 font-bold text-xs">مفيش صفحات مطابقة للفلتر.</div>';
@@ -308,9 +320,18 @@
         var courseSel = document.getElementById('cn-course');
         var courseVal = (HAS_COURSE && courseSel) ? (courseSel.value || null) : null;
 
+        var descEl = document.getElementById('cn-desc');
+        var descVal = descEl ? descEl.value.trim() : null;
+        var paidEl = document.getElementById('cn-paid');
+        var priceEl = document.getElementById('cn-price');
+        var priceVal = (HAS_PRICE && paidEl && paidEl.value === '1') ? (Number(priceEl && priceEl.value) || 0) : 0;
+        if (HAS_PRICE && paidEl && paidEl.value === '1' && priceVal <= 0) throw new Error('اكتب سعر المذكرة المدفوعة');
         function rowFor(t, k, url, ord) {
           var row = { title: t, emoji: emoji, kind: k, category: cat, url: url, stage: stageVal, term: termVal, sort_order: ord, is_active: active };
           if (HAS_COURSE) row.course_id = courseVal;
+          if (HAS_DESC) row.description = descVal || null;
+          if (HAS_PRICE) row.price = priceVal;
+          if (HAS_TOKEN) row.public_token = (b && b.public_token) || genToken();
           return row;
         }
 
@@ -382,6 +403,46 @@
         editId = null; pickedFiles = [];
         await reload();
       } catch (e) { err(e); }
+    },
+    priceUI: function () {
+      var sel = document.getElementById('cn-paid'), box = document.getElementById('cn-price-box');
+      if (sel && box) box.style.display = sel.value === '1' ? '' : 'none';
+    },
+    copyLink: async function (id) {
+      var x = items.find(function (i) { return i.id === id; }); if (!x) return;
+      var link = location.origin + '/note.html?' + (x.public_token ? 't=' + encodeURIComponent(x.public_token) : 'id=' + x.id);
+      try { await navigator.clipboard.writeText(link); showNotification('اتنسخ لينك المذكرة 🔗', 'success'); }
+      catch (e) { prompt('انسخ اللينك:', link); }
+    },
+    purchases: async function (id) {
+      var box = document.getElementById('cn-buy-' + id); if (!box) return;
+      if (box.dataset.open === '1') { box.dataset.open = ''; box.innerHTML = ''; return; }
+      box.dataset.open = '1';
+      box.innerHTML = '<div class="p-3 text-center text-gray-400 font-bold text-[11px]">جاري تحميل الطلبات...</div>';
+      try {
+        var r = await _supabase.from('note_purchases').select('id, amount, status, payment_method, sender_phone, receipt_url, created_at, profiles(full_name, student_code)').eq('page_id', id).order('created_at', { ascending: false });
+        if (r.error) throw r.error;
+        var rows = r.data || [];
+        if (!rows.length) { box.innerHTML = '<div class="p-3 text-center text-gray-400 font-bold text-[11px]">مفيش طلبات شراء للمذكرة دي.</div>'; return; }
+        box.innerHTML = '<div class="bg-amber-50/50 border border-amber-100 rounded-2xl p-3 space-y-2"><div class="text-[11px] font-black text-amber-800">🛒 ' + rows.length + ' طلب</div>' + rows.map(function (w) {
+          var p = w.profiles || {};
+          var st = w.status === 'approved' ? 'مقبول ✅' : (w.status === 'rejected' ? 'مرفوض ❌' : 'منتظر');
+          return '<div class="flex items-center gap-2 bg-white border border-amber-100 rounded-xl px-3 py-2 flex-wrap">' +
+            '<div class="flex-1 min-w-0"><div class="font-black text-slate-900 text-[11px] truncate">' + E(p.full_name || 'طالب') + ' <span class="text-gray-400">' + E(p.student_code || '') + '</span></div>' +
+            '<div class="text-[9px] font-bold text-gray-400">' + (Number(w.amount) || 0) + ' جنيه · ' + E(w.payment_method || '') + (w.sender_phone ? ' · ' + E(w.sender_phone) : '') + ' · ' + st + '</div></div>' +
+            (w.receipt_url ? '<a href="' + E(w.receipt_url) + '" target="_blank" class="' + btn + 'bg-blue-50 text-blue-600 border border-blue-200 !px-2 !py-1">التحويل</a>' : '') +
+            (w.status === 'pending' ? '<button onclick="CornerAdmin.setPurchase(' + w.id + ',\'approved\',' + id + ')" class="' + btn + 'bg-emerald-600 text-white !px-2 !py-1">قبول</button>' +
+              '<button onclick="CornerAdmin.setPurchase(' + w.id + ',\'rejected\',' + id + ')" class="' + btn + 'bg-red-50 text-red-600 border border-red-200 !px-2 !py-1">رفض</button>' : '') +
+            '</div>';
+        }).join('') + '</div>';
+      } catch (e) { box.innerHTML = '<div class="p-3 text-center text-red-500 font-bold text-[11px]">تعذر التحميل: ' + E(e.message) + '</div>'; }
+    },
+    setPurchase: async function (pid, st, pageId) {
+      var r = await _supabase.from('note_purchases').update({ status: st }).eq('id', pid);
+      if (r.error) return err(r.error);
+      showNotification(st === 'approved' ? 'اتفعّل التنزيل للطالب ✅' : 'اترفض الطلب', 'success');
+      var box = document.getElementById('cn-buy-' + pageId); if (box) box.dataset.open = '';
+      CornerAdmin.purchases(pageId);
     },
     toggle: async function (id, on) { var r = await _supabase.from('corner_pages').update({ is_active: on }).eq('id', id); if (r.error) return err(r.error); await reload(); },
     results: async function (id) {

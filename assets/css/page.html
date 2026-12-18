@@ -32,6 +32,8 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
 .brow .sc b{font-size:15px;color:#dc2626}
 .brow .sc span{display:block;font-size:9px;font-weight:700;color:#94a3b8}
 #toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;font-weight:900;font-size:12px;padding:10px 18px;border-radius:999px;z-index:30;display:none;box-shadow:0 8px 24px rgba(15,23,42,.35);white-space:nowrap}
+.wm{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.wm span{position:absolute;font-weight:900;font-size:13px;color:rgba(15,23,42,.16);transform:rotate(-24deg);white-space:nowrap;user-select:none}
 </style></head>
 <body>
 <header>
@@ -78,6 +80,23 @@ async function fileExists(url){
   } catch (e) { return true; } // مشكلة شبكة/CORS → منمنعش الملف
 }
 let counted = false;
+// علامة مائية باسم الطالب ورقمه فوق العرض (ردع، مش منع سكرين شوت)
+async function stamp(){
+  try {
+    if (!currentUser) return;
+    const p = await sb.from('profiles').select('full_name, student_code').eq('id', currentUser.id).maybeSingle();
+    const nm = (p.data && p.data.full_name) || 'طالب';
+    const cd = p.data && p.data.student_code ? (' • ' + p.data.student_code) : '';
+    const txt = nm + cd + ' • منصة العلم والإيمان';
+    let html = '';
+    for (let i = 0; i < 20; i++) html += '<span style="top:' + (i * 9 % 100) + '%;right:' + (i * 23 % 90) + '%">' + esc(txt) + '</span>';
+    const d = document.createElement('div'); d.className = 'wm'; d.innerHTML = html;
+    app.appendChild(d);
+  } catch (e) {}
+}
+// ردع بسيط: منع كليك يمين وسحب الملف وحفظ الصفحة
+['contextmenu','dragstart'].forEach(function(ev){ document.addEventListener(ev, function(e){ if (e.target.closest('main')) e.preventDefault(); }); });
+document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && ['s','p','u'].indexOf(e.key.toLowerCase()) > -1) e.preventDefault(); });
 function countHit(){
   if (counted || !pageId) return;
   counted = true;
@@ -159,7 +178,8 @@ window.addEventListener('message', async (ev) => {
   // زرار التحميل منفصل عن القراءة (المكان اللي هيتحط فيه شرط الدفع بعدين)
   const ext = document.getElementById('ext');
   ext.href = data.url;
-  if (data.kind === 'pdf') { ext.textContent = '⬇️ تحميل الملف'; ext.setAttribute('download', ''); }
+  if (Number(data.price) > 0) { ext.href = 'note.html?id=' + data.id; ext.textContent = '🔒 التحميل مدفوع - اضغط للشراء'; ext.removeAttribute('download'); }
+  else if (data.kind === 'pdf') { ext.textContent = '⬇️ تحميل الملف'; ext.setAttribute('download', ''); }
   else if (data.kind === 'html' && (data.category || 'challenge') === 'notes') { ext.textContent = '⬇️ تحميل الملف'; ext.setAttribute('download', ''); }
   else ext.textContent = 'فتح في المتصفح ↗';
   // صفحات HTML بتتعرض جوه المنصة بشكل كامل، والتخزين بيقدمها كنص خام - مفيش فايدة من زرار الفتح الخارجي ليها
@@ -212,6 +232,7 @@ window.addEventListener('message', async (ev) => {
   app.appendChild(f);
   frame = f;
   countHit();
+  stamp();
 })();
 </script>
 </body>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>مذكرة | منصة العلم والإيمان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:#0f172a;color:#0f172a;display:flex;flex-direction:column}
+header{background:#0f172a;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+header .tt{font-weight:900;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .em{font-size:20px}
+.btn{background:#10b981;color:#fff;border:0;border-radius:12px;padding:8px 16px;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.ghost{background:rgba(255,255,255,.12)}
+.btn.gold{background:#f59e0b}
+.btn.gray{background:#e2e8f0;color:#334155}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.desc{background:#fff;border-bottom:1px solid #e2e8f0;padding:12px 16px;font-size:12px;font-weight:700;color:#475569;line-height:1.9;flex-shrink:0}
+.desc .meta{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;font-weight:900;color:#94a3b8;margin-top:6px}
+main{flex:1;min-height:0;position:relative;background:#f1f5f9}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.err{text-align:center;padding:70px 20px;font-weight:800;color:#e2e8f0}
+.wm{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden;display:none}
+.wm span{position:absolute;font-weight:900;font-size:13px;color:rgba(15,23,42,.16);transform:rotate(-24deg);white-space:nowrap;user-select:none}
+#bar{background:#fff;border-top:1px solid #e2e8f0;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0;flex-wrap:wrap}
+#bar .pr{font-weight:900;font-size:13px;color:#0f172a;margin-inline-start:auto}
+#bar .hint{font-size:10px;font-weight:700;color:#94a3b8}
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:40;display:none;align-items:center;justify-content:center;padding:16px}
+#modal.open{display:flex}
+#modal .box{background:#fff;border-radius:20px;padding:18px;width:100%;max-width:420px;max-height:90vh;overflow:auto}
+#modal h3{margin:0 0 12px;font-size:15px;font-weight:900}
+#modal label{display:block;font-size:11px;font-weight:900;color:#64748b;margin:10px 0 4px}
+#modal input,#modal select{width:100%;padding:10px;border:1px solid #e2e8f0;border-radius:12px;font-family:inherit;font-weight:700;font-size:12px;background:#f8fafc}
+#modal .row{display:flex;gap:8px;margin-top:14px}
+#toast{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;font-weight:900;font-size:12px;padding:10px 18px;border-radius:999px;z-index:30;display:none;box-shadow:0 8px 24px rgba(15,23,42,.35);white-space:nowrap}
+</style></head>
+<body>
+<header>
+  <a class="btn ghost" href="corner.html">→ الركن</a>
+  <span class="em" id="em">📚</span>
+  <span class="tt" id="tt">جاري التحميل...</span>
+</header>
+<div class="desc" id="desc" style="display:none">
+  <div id="descText"></div>
+  <div class="meta" id="descMeta"></div>
+</div>
+<main id="app"><div class="err">جاري التحميل...</div>
+  <div class="wm" id="wm"></div>
+</main>
+<div id="bar" style="display:none">
+  <span id="priceTag" class="hint"></span>
+  <button class="btn" id="dlBtn" style="display:none">⬇️ تحميل المذكرة</button>
+  <button class="btn gold" id="payBtn" style="display:none">💳 ادفع وافتح التحميل</button>
+  <span class="pr" id="barMsg"></span>
+</div>
+<div id="toast"></div>
+<div id="modal">
+  <div class="box">
+    <h3>طلب شراء مذكرة</h3>
+    <div id="payInfo" style="font-size:11px;font-weight:700;color:#64748b;line-height:1.9"></div>
+    <label>طريقة الدفع</label>
+    <select id="pm">
+      <option value="vodafone">فودافون كاش</option>
+      <option value="instapay">إنستاباي</option>
+      <option value="cash">كاش في السنتر</option>
+    </select>
+    <label>رقم المحفظة / المُرسل</label>
+    <input id="senderPhone" inputmode="tel" placeholder="01xxxxxxxxx">
+    <label>صورة التحويل (اختياري لو الدفع كاش)</label>
+    <input id="receipt" type="file" accept="image/*,.pdf">
+    <div class="row">
+      <button class="btn" id="sendPay">إرسال الطلب</button>
+      <button class="btn gray" id="closePay">إلغاء</button>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const sb = window.supabase.createClient('https://qevjftfnxcelrlsunagq.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884');
+const app = document.getElementById('app');
+const wm = document.getElementById('wm');
+let note = null, user = null, profile = null, unlocked = true, hasPurchases = true;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
+function money(n){return (Number(n)||0).toLocaleString('ar-EG')}
+// منع كليك يمين / سحب الملف: ردع بس، مش منع حقيقي
+['contextmenu','dragstart'].forEach(function(ev){document.addEventListener(ev,function(e){ if(e.target.closest('main')) e.preventDefault(); })});
+document.addEventListener('keydown',function(e){ if((e.ctrlKey||e.metaKey)&&['s','p','u'].indexOf(e.key.toLowerCase())>-1) e.preventDefault(); });
+
+function watermark(){
+  const name = profile ? (profile.full_name || 'طالب') : 'زائر';
+  const code = profile && profile.student_code ? (' • ' + profile.student_code) : '';
+  const txt = name + code + ' • منصة العلم والإيمان';
+  let html = '';
+  for (let i = 0; i < 24; i++) {
+    html += '<span style="top:' + (i * 9 % 100) + '%;right:' + (i * 23 % 90) + '%">' + esc(txt) + '</span>';
+  }
+  wm.innerHTML = html;
+  wm.style.display = '';
+}
+
+async function fileExists(url){
+  try { const r = await fetch(url, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' }); return r.ok; } catch (e) { return true; }
+}
+function missing(){
+  app.innerHTML = '<div class="err" style="padding:56px 22px"><div style="font-size:56px;margin-bottom:14px">🗂️</div>' +
+    '<div style="font-weight:900;font-size:17px;color:#0f172a;margin-bottom:8px">الملف مش موجود</div>' +
+    '<div style="font-weight:700;font-size:12px;color:#64748b;line-height:2;margin-bottom:20px">الملف بتاع المذكرة دي مش متاح على السيرفر حاليًا.</div>' +
+    '<a class="btn" href="corner.html">→ الرجوع للركن</a></div>';
+}
+
+async function loadNote(){
+  const q = new URLSearchParams(location.search);
+  const token = q.get('t'), id = q.get('id');
+  let r;
+  if (token) {
+    r = await sb.from('corner_pages').select('*').eq('public_token', token).maybeSingle();
+    if (r.error) { // العمود لسه مش موجود → نكمل بالـ id
+      r = { data: null, error: null };
+    }
+  }
+  if ((!r || !r.data) && id) {
+    r = await sb.from('corner_pages').select('*').eq('id', id).maybeSingle();
+  }
+  if (!r || r.error || !r.data || r.data.is_active === false) return null;
+  return r.data;
+}
+
+(async function(){
+  try { const u = await sb.auth.getUser(); user = u && u.data && u.data.user ? u.data.user : null; } catch (e) {}
+  if (user) {
+    try { const p = await sb.from('profiles').select('full_name, student_code').eq('id', user.id).maybeSingle(); profile = p.data || null; } catch (e) {}
+  }
+  note = await loadNote();
+  if (!note) {
+    app.innerHTML = '<div class="err">المذكرة دي مش متاحة حاليًا.</div>';
+    document.getElementById('tt').textContent = 'غير متاح';
+    return;
+  }
+  document.getElementById('tt').textContent = note.title;
+  document.getElementById('em').textContent = note.emoji || '📚';
+  document.title = note.title + ' | منصة العلم والإيمان';
+
+  // الوصف والميتا
+  const meta = [];
+  meta.push(note.stage || 'كل الصفوف');
+  if (note.term) meta.push(note.term);
+  if (note.kind) meta.push(note.kind === 'pdf' ? 'ملف PDF' : note.kind === 'html' ? 'صفحة' : 'رابط');
+  if (note.description) { document.getElementById('descText').textContent = note.description; }
+  document.getElementById('descMeta').innerHTML = meta.map(function(m){return '<span>'+esc(m)+'</span>'}).join('');
+  if (note.description || meta.length) document.getElementById('desc').style.display = '';
+
+  // القراءة مفتوحة للكل: بنعرض المذكرة
+  if (note.kind === 'link') {
+    const f = document.createElement('iframe'); f.src = note.url; f.setAttribute('allowfullscreen','');
+    app.innerHTML = ''; app.appendChild(f); app.appendChild(wm);
+  } else {
+    const ok = await fileExists(note.url);
+    if (!ok) { missing(); watermark(); }
+    else {
+      const f = document.createElement('iframe'); f.setAttribute('allowfullscreen','');
+      if (note.kind === 'html') {
+        f.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads');
+        try {
+          const res = await fetch(note.url);
+          if (!res.ok) { missing(); watermark(); }
+          else {
+            let html = await res.text();
+            const base = '<base href="' + note.url.slice(0, note.url.lastIndexOf('/') + 1) + '">';
+            html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + base) : base + html;
+            f.srcdoc = html;
+            app.innerHTML = ''; app.appendChild(f); app.appendChild(wm);
+          }
+        } catch (e) { missing(); watermark(); }
+      } else {
+        f.src = note.url;
+        app.innerHTML = ''; app.appendChild(f); app.appendChild(wm);
+      }
+    }
+  }
+  watermark();
+  // عدّاد التحميل (لو الدالة موجودة)
+  try { const c = sb.rpc('corner_note_download', { p_page: String(note.id) }); if (c && c.catch) c.catch(function(){}); } catch (e) {}
+
+  // حالة التنزيل
+  const price = Number(note.price) || 0;
+  document.getElementById('bar').style.display = '';
+  document.getElementById('priceTag').textContent = price > 0 ? 'السعر: ' + money(price) + ' جنيه' : 'المذكرة مجانية';
+  if (price <= 0) {
+    const b = document.getElementById('dlBtn'); b.style.display = ''; b.onclick = function(){ download(); };
+    document.getElementById('barMsg').textContent = '';
+  } else {
+    // مدفوعة: بنشوف لو الطالب عنده شراء مقبول
+    let approved = false;
+    if (user) {
+      try {
+        const p = await sb.from('note_purchases').select('id').eq('page_id', note.id).eq('student_id', user.id).eq('status', 'approved').limit(1);
+        if (!p.error) approved = !!(p.data && p.data.length);
+        else hasPurchases = false;
+      } catch (e) { hasPurchases = false; }
+    }
+    unlocked = approved;
+    if (approved) {
+      const b = document.getElementById('dlBtn'); b.style.display = ''; b.onclick = function(){ download(); };
+      document.getElementById('barMsg').textContent = 'التحميل مفتوح ليك ✅';
+    } else {
+      const p = document.getElementById('payBtn'); p.style.display = '';
+      p.onclick = openPay;
+      document.getElementById('barMsg').textContent = user ? 'التنزيل مقفول لحد ما يتم تأكيد الدفع' : 'سجّل دخولك عشان تطلب الشراء';
+    }
+  }
+})();
+
+function download(){
+  const a = document.createElement('a');
+  a.href = note.url; a.download = ''; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function openPay(){
+  if (!user) { location.href = 'login.html'; return; }
+  document.getElementById('payInfo').innerHTML = 'المذكرة: <b>' + esc(note.title) + '</b><br>المبلغ: <b>' + money(note.price) + ' جنيه</b><br>حوّل المبلغ على رقم المستر وارفع صورة التحويل، والأدمن هيفعّل التنزيل لك.';
+  document.getElementById('modal').classList.add('open');
+}
+document.getElementById('closePay').onclick = function(){ document.getElementById('modal').classList.remove('open'); };
+document.getElementById('sendPay').onclick = async function(){
+  const btn = this; btn.disabled = true;
+  try {
+    const pm = document.getElementById('pm').value;
+    const phone = document.getElementById('senderPhone').value.trim();
+    const f = document.getElementById('receipt').files[0] || null;
+    let receiptUrl = null;
+    if (f) {
+      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = 'note_' + user.id + '_' + Date.now() + '.' + ext;
+      const up = await sb.storage.from('receipts').upload(path, f, { contentType: f.type || 'image/jpeg', upsert: false });
+      if (up.error) throw up.error;
+      receiptUrl = sb.storage.from('receipts').getPublicUrl(path).data.publicUrl;
+    }
+    const ins = await sb.from('note_purchases').insert({ page_id: note.id, student_id: user.id, amount: Number(note.price) || 0, payment_method: pm, sender_phone: phone || null, receipt_url: receiptUrl, status: 'pending' });
+    if (ins.error) throw ins.error;
+    document.getElementById('modal').classList.remove('open');
+    toast('اترسل طلبك ✅ - هيتم تفعيل التنزيل بعد مراجعة الأدمن');
+    document.getElementById('barMsg').textContent = 'طلبك في انتظار موافقة الأدمن';
+  } catch (e) {
+    toast('تعذر إرسال الطلب - جرّب تاني');
+  } finally { btn.disabled = false; }
+};
+</script>
+</body>
+</html>
