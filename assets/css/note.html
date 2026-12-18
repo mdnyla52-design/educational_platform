@@ -99,7 +99,7 @@ function watermark(){
     html += '<span style="top:' + (i * 9 % 100) + '%;right:' + (i * 23 % 90) + '%">' + esc(txt) + '</span>';
   }
   wm.innerHTML = html;
-  wm.style.display = '';
+  wm.style.display = 'block';
 }
 
 async function fileExists(url){
