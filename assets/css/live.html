@@ -586,7 +586,7 @@
                     if (data.status === 'live' && streamSource) {
                         document.getElementById('liveBadgeContainer').classList.remove('hidden');
                         document.getElementById('streamStatusText').innerText = "مباشر الآن 🟢";
-                        document.getElementById('streamStatusText').className = "text-xs font-bold text-emerald-400";
+                        document.getElementById('streamStatusText').className = "text-xs font-bold text-emerald-600";
                         document.getElementById('offlinePlaceholder').classList.add('hidden');
 
                         PlayerController.initSource(streamSource);
@@ -669,9 +669,9 @@
 
                 const chatBox = document.getElementById('chatMessages');
                 chatBox.innerHTML = `
-                    <div class="bg-slate-800/30 p-3 rounded-2xl border border-slate-800/60 text-center">
-                        <i class="fa-solid fa-shield-halved text-red-500 text-base mb-1"></i>
-                        <p class="text-[11px] text-slate-400 leading-relaxed">مرحباً بك في البث! يرجى الالتزام بالآداب العامة وطرح الأسئلة المتعلقة بالمادة فقط.</p>
+                    <div class="bg-white p-3 rounded-2xl border border-gray-100 text-center">
+                        <i class="fa-solid fa-shield-halved text-emerald-600 text-base mb-1"></i>
+                        <p class="text-[11px] text-gray-500 leading-relaxed">مرحباً بك في البث! يرجى الالتزام بالآداب العامة وطرح الأسئلة المتعلقة بالمادة فقط.</p>
                     </div>
                 `;
 
@@ -703,25 +703,25 @@
 
             const msgDiv = document.createElement('div');
             msgDiv.id = `msg-${msg.id}`;
-            msgDiv.className = `flex flex-col gap-1 max-w-[88%] rounded-2xl p-3 text-right transition-all ${
+            msgDiv.className = `flex flex-col gap-1 max-w-[88%] rounded-2xl p-3 text-right transition-all shadow-sm ${
                 isTeacher 
-                ? 'bg-gradient-to-r from-red-950/80 to-slate-900 border border-red-500/30 mr-auto shadow-md' 
+                ? 'bg-emerald-50 border border-emerald-200 mr-auto' 
                 : isMe
-                ? 'bg-slate-800/80 border border-slate-700/60 ml-auto'
-                : 'bg-slate-900/90 border border-slate-800/80 ml-auto'
+                ? 'bg-emerald-600 border border-emerald-600 ml-auto'
+                : 'bg-white border border-gray-200 ml-auto'
             }`;
 
             const timeStr = msg.created_at ? new Date(msg.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
 
             msgDiv.innerHTML = `
-                <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-1">
-                    <span class="text-[11px] font-bold ${isTeacher ? 'text-red-400' : 'text-slate-300'} flex items-center gap-1">
+                <div class="flex items-center justify-between gap-2 border-b border-black/5 pb-1">
+                    <span class="text-[11px] font-bold ${isTeacher ? 'text-emerald-700' : (isMe ? 'text-white' : 'text-slate-700')} flex items-center gap-1">
                         ${escapeHTML(msg.sender_name || 'طالب')}
-                        ${isTeacher ? '<span class="bg-red-500/20 text-red-400 text-[9px] font-black px-1.5 py-0.2 rounded border border-red-500/30">⭐ المعلم</span>' : ''}
+                        ${isTeacher ? '<span class="bg-emerald-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded">⭐ المعلم</span>' : ''}
                     </span>
-                    <span class="text-[9px] text-slate-500 font-mono">${timeStr}</span>
+                    <span class="text-[9px] ${isMe ? 'text-emerald-100' : 'text-gray-400'} font-mono">${timeStr}</span>
                 </div>
-                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed break-words mt-1">${escapeHTML(msg.message)}</p>
+                <p class="text-xs sm:text-sm ${isMe ? 'text-white' : 'text-slate-700'} leading-relaxed break-words mt-1">${escapeHTML(msg.message)}</p>
             `;
 
             chatBox.appendChild(msgDiv);
