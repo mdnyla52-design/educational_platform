@@ -160,9 +160,11 @@ window.addEventListener('message', async (ev) => {
   const ext = document.getElementById('ext');
   ext.href = data.url;
   if (data.kind === 'pdf') { ext.textContent = '⬇️ تحميل الملف'; ext.setAttribute('download', ''); }
+  else if (data.kind === 'html' && (data.category || 'challenge') === 'notes') { ext.textContent = '⬇️ تحميل الملف'; ext.setAttribute('download', ''); }
   else ext.textContent = 'فتح في المتصفح ↗';
   // صفحات HTML بتتعرض جوه المنصة بشكل كامل، والتخزين بيقدمها كنص خام - مفيش فايدة من زرار الفتح الخارجي ليها
-  if (data.kind === 'html') ext.style.display = 'none';
+  // صفحات HTML كتحديات بتتعرض جوه المنصة بس (التخزين بيرجعها نص خام). كمذكرة، التحميل بيبقى متاح
+  if (data.kind === 'html' && (data.category || 'challenge') !== 'notes') ext.style.display = 'none';
   if (data.kind === 'exam') {
     ext.style.display = 'none';
     document.getElementById('boardBtn').style.display = '';
@@ -186,7 +188,7 @@ window.addEventListener('message', async (ev) => {
   if (data.kind === 'html') {
     // صفحة مرفوعة من الأدمن: التخزين بيقدم HTML كنص عادي، فبنجيب المحتوى ونعرضه في srcdoc داخل صندوق معزول تمامًا عن بيانات المنصة
     f.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads');
-    document.getElementById('boardBtn').style.display = '';
+    if ((data.category || 'challenge') !== 'notes') document.getElementById('boardBtn').style.display = '';
     try {
       const res = await fetch(data.url);
       if (!res.ok) { showMissing(); return; }
