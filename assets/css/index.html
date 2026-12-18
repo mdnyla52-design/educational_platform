@@ -880,7 +880,15 @@
                 renderCoursesUI();
                 const { data: { user }, error: userError } = await getUserWithTimeout();
 
-                if (userError) throw userError;
+                // مهم: "مفيش جلسة" مش خطأ. supabase-js بيرجع AuthSessionMissingError للزائر العادي،
+                // والتوكن القديم/المنتهي بيرجع 400/401 - الاتنين معناهم زائر، مش مشكلة في الفحص.
+                const authMissing = !!userError && (
+                    userError.name === 'AuthSessionMissingError' ||
+                    userError.status === 400 || userError.status === 401 ||
+                    /session missing|refresh token|not authenticated|invalid claim/i.test(userError.message || '')
+                );
+                if (userError && !authMissing) throw userError;
+                if (authMissing) { try { await supabaseClient.auth.signOut({ scope: 'local' }); } catch (e0) {} }
                 courseAuthUser = user || null;
                 courseAuthStatus = user ? 'signed-in' : 'signed-out';
 
