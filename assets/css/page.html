@@ -60,6 +60,29 @@ function toast(msg){
   clearTimeout(t._h); t._h = setTimeout(()=>{ t.style.display='none'; }, 3500);
 }
 function toggleBoard(){ document.getElementById('board').classList.toggle('open'); loadBoard(); }
+// حالة "الملف مش موجود": رسالة مفهومة بدل ما المتصفح يعرض JSON خام جوه الإطار
+function showMissing(){
+  const tt = document.getElementById('tt').textContent || 'المذكرة';
+  document.getElementById('ext').style.display = 'none';
+  app.innerHTML = '<div class="err" style="padding:56px 22px">' +
+    '<div style="font-size:56px;margin-bottom:14px">🗂️</div>' +
+    '<div style="font-weight:900;font-size:17px;color:#0f172a;margin-bottom:8px">الملف مش موجود</div>' +
+    '<div style="font-weight:700;font-size:12px;color:#64748b;line-height:2;margin-bottom:20px">الملف بتاع "' + esc(tt) + '" مش متاح على السيرفر حاليًا.<br>كلّم مستر مجدي يرفعه تاني.</div>' +
+    '<a class="btn" href="corner.html" style="font-size:13px;padding:10px 24px">→ الرجوع للركن</a></div>';
+}
+// بنتأكد إن الملف موجود فعلًا قبل ما نحمّله جوه الإطار (التخزين بيرجع 400 مع JSON لو الملف مش موجود)
+async function fileExists(url){
+  try {
+    const r = await fetch(url, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' });
+    return r.ok;
+  } catch (e) { return true; } // مشكلة شبكة/CORS → منمنعش الملف
+}
+let counted = false;
+function countHit(){
+  if (counted || !pageId) return;
+  counted = true;
+  try { const p = sb.rpc('corner_note_download', { p_page: String(pageId) }); if (p && p.catch) p.catch(function(){}); } catch (e) {}
+}
 async function loadBoard(){
   const box = document.getElementById('boardList');
   if (!document.getElementById('board').classList.contains('open')) return;
@@ -133,9 +156,11 @@ window.addEventListener('message', async (ev) => {
   document.getElementById('tt').textContent = data.title;
   document.getElementById('em').textContent = data.emoji || '🎯';
   document.title = data.title + ' | منصة العلم والإيمان';
+  // زرار التحميل منفصل عن القراءة (المكان اللي هيتحط فيه شرط الدفع بعدين)
   const ext = document.getElementById('ext');
   ext.href = data.url;
-  ext.textContent = data.kind === 'pdf' ? 'فتح / تحميل ↗' : 'فتح في المتصفح ↗';
+  if (data.kind === 'pdf') { ext.textContent = '⬇️ تحميل الملف'; ext.setAttribute('download', ''); }
+  else ext.textContent = 'فتح في المتصفح ↗';
   // صفحات HTML بتتعرض جوه المنصة بشكل كامل، والتخزين بيقدمها كنص خام - مفيش فايدة من زرار الفتح الخارجي ليها
   if (data.kind === 'html') ext.style.display = 'none';
   if (data.kind === 'exam') {
@@ -152,6 +177,10 @@ window.addEventListener('message', async (ev) => {
           '<div style="font-weight:700;font-size:10px;color:#94a3b8">الامتحان والترتيب للطلاب المسجلين - الحساب مجاني</div>') + '</div>';
     return;
   }
+  if (data.kind === 'pdf') {
+    const ok = await fileExists(data.url);
+    if (!ok) { showMissing(); return; }
+  }
   const f = document.createElement('iframe');
   f.setAttribute('allowfullscreen','');
   if (data.kind === 'html') {
@@ -160,7 +189,7 @@ window.addEventListener('message', async (ev) => {
     document.getElementById('boardBtn').style.display = '';
     try {
       const res = await fetch(data.url);
-      if (!res.ok) throw new Error('fetch failed');
+      if (!res.ok) { showMissing(); return; }
       let html = await res.text();
       // الروابط النسبية جوه الصفحة تتحل على مجلد التخزين
       const base = '<base href="' + data.url.slice(0, data.url.lastIndexOf('/') + 1) + '">';
@@ -180,6 +209,7 @@ window.addEventListener('message', async (ev) => {
   app.innerHTML='';
   app.appendChild(f);
   frame = f;
+  countHit();
 })();
 </script>
 </body>
