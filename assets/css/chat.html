@@ -322,6 +322,7 @@ async function sendVoice(blob,type,dur){
   }
   $('msg').textContent='';
   if(res.data)add(res.data,true);
+  if(isAdmin)voiceAdmin();
 }
 
 /* ===================== الشات ===================== */
