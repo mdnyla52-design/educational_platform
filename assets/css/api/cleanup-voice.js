@@ -57,28 +57,30 @@ export default async function handler(req, res) {
     } catch (e) { /* يفضل للجولة الجاية */ }
   }
 
-  // تنظيف مخلفات الاختبار (ملفات باسم voice_probe*) — الحذف محتاج service_role لأن
-  // سياسات التخزين بتمنع الأدمن العادي من الحذف (اتأكدت: 403 AccessDenied).
+  // تنظيف مخلفات الاختبار (ملفات باسم voice_probe* / chat_voice_probe*) — في البكتين
+  // الحذف محتاج service_role لأن سياسات التخزين بتمنع الأدمن العادي من الحذف (403 AccessDenied).
   let probes = 0;
-  try {
-    const lr = await fetch(LIVE_URL + '/storage/v1/object/list/' + BUCKET, {
-      method: 'POST',
-      headers: Object.assign({}, H, { 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ prefix: 'voice_probe', limit: 100 })
-    });
-    if (lr.ok) {
-      const list = await lr.json();
-      const names = (Array.isArray(list) ? list : []).map(x => x.name).filter(n => /^voice_probe/.test(n));
-      if (names.length) {
-        const d2 = await fetch(LIVE_URL + '/storage/v1/object/' + BUCKET, {
+  for (const bk of [BUCKET, 'receipts']) {
+    for (const pre of ['voice_probe', 'chat_voice_probe']) {
+      try {
+        const lr = await fetch(LIVE_URL + '/storage/v1/object/list/' + bk, {
+          method: 'POST',
+          headers: Object.assign({}, H, { 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ prefix: pre, limit: 100 })
+        });
+        if (!lr.ok) continue;
+        const list = await lr.json();
+        const names = (Array.isArray(list) ? list : []).map(x => x.name).filter(n => String(n).indexOf(pre) === 0);
+        if (!names.length) continue;
+        const d2 = await fetch(LIVE_URL + '/storage/v1/object/' + bk, {
           method: 'DELETE',
           headers: Object.assign({}, H, { 'Content-Type': 'application/json' }),
           body: JSON.stringify({ prefixes: names })
         });
-        if (d2.ok) probes = names.length;
-      }
+        if (d2.ok) probes += names.length;
+      } catch (e) { /* تجاهل */ }
     }
-  } catch (e) { /* تجاهل */ }
+  }
 
   // حذف الملفات اليتيمة: أي ملف voice_* مش مربوط برسالة موجودة (رسالة اتحذفت أو تسجيل اختبار)
   // شرط العمر ساعة على الأقل عشان مايمسحش ملف اترفع لسه ورسالته في الطريق.
