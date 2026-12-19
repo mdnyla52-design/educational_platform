@@ -57,5 +57,28 @@ export default async function handler(req, res) {
     } catch (e) { /* يفضل للجولة الجاية */ }
   }
 
-  res.status(200).json({ ok: true, checked: rows.length, files: paths.length, deleted: deleted, cutoff: cutoff });
+  // تنظيف مخلفات الاختبار (ملفات باسم voice_probe*) — الحذف محتاج service_role لأن
+  // سياسات التخزين بتمنع الأدمن العادي من الحذف (اتأكدت: 403 AccessDenied).
+  let probes = 0;
+  try {
+    const lr = await fetch(LIVE_URL + '/storage/v1/object/list/' + BUCKET, {
+      method: 'POST',
+      headers: Object.assign({}, H, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefix: 'voice_probe', limit: 100 })
+    });
+    if (lr.ok) {
+      const list = await lr.json();
+      const names = (Array.isArray(list) ? list : []).map(x => x.name).filter(n => /^voice_probe/.test(n));
+      if (names.length) {
+        const d2 = await fetch(LIVE_URL + '/storage/v1/object/' + BUCKET, {
+          method: 'DELETE',
+          headers: Object.assign({}, H, { 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ prefixes: names })
+        });
+        if (d2.ok) probes = names.length;
+      }
+    }
+  } catch (e) { /* تجاهل */ }
+
+  res.status(200).json({ ok: true, checked: rows.length, files: paths.length, deleted: deleted, probes: probes, cutoff: cutoff });
 }

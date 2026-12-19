@@ -382,18 +382,10 @@ async function voiceAdmin(){
     let bytes=0,live=0,old=0;
     rows.forEach(m=>{const v=voiceOf(m.message);if(!v)return;if(isExpired(m.created_at))old++;else{live++;bytes+=v.bytes;}});
     const el=$('vstats');
-    if(el)el.textContent='🎙 '+live+' فويس نشط · '+fmtSize(bytes)+' (المخزّن)';
-    if(old)cleanupVoices(rows);
+    if(el)el.textContent='🎙 '+live+' فويس نشط · '+fmtSize(bytes)+' (المخزّن)'+(old?' · '+old+' منتهي':'');
   }catch(e){}
 }
-async function cleanupVoices(rows){
-  const paths=[];
-  rows.forEach(m=>{if(isExpired(m.created_at)){const v=voiceOf(m.message);if(v)paths.push(v.path);}});
-  if(!paths.length)return;
-  for(let i=0;i<paths.length;i+=100){
-    try{await sb.storage.from('platform_files').remove(paths.slice(i,i+100));}catch(e){}
-  }
-}
+
 (async function(){
   const {data:{user}}=await sb.auth.getUser();
   if(!user){location.href='login.html';return;}
