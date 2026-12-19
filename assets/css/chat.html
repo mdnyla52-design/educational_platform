@@ -260,18 +260,31 @@ async function startRec(){
   const types=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'];
   let mime='';
   try{mime=types.find(t=>window.MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';}catch(e){mime='';}
+  // مونو 32k: بنعيد بناء الستريم على قناة واحدة ومعدل 32kHz قبل التسجيل (أوفر للمساحة)
+  let recCtx=null,monoStream=stream;
+  try{
+    const C=window.AudioContext||window.webkitAudioContext;
+    try{recCtx=new C({sampleRate:32000});}catch(e){recCtx=new C();}
+    if(recCtx.state==='suspended')recCtx.resume();
+    const src=recCtx.createMediaStreamSource(stream);
+    const dest=recCtx.createMediaStreamDestination();
+    dest.channelCount=1;dest.channelCountMode='explicit';dest.channelCountInterpretation='speakers';
+    src.connect(dest);
+    monoStream=dest.stream;
+  }catch(e){recCtx=null;monoStream=stream;}
   let mr;
-  try{mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000});}
+  try{mr=new MediaRecorder(monoStream,mime?{mimeType:mime,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000});}
   catch(e){stream.getTracks().forEach(t=>t.stop());$('msg').textContent='تعذر بدء التسجيل، حاول تاني.';return;}
   const c=ac();
   const an=c.createAnalyser();an.fftSize=1024;
   try{c.createMediaStreamSource(stream).connect(an);}catch(e){}
-  REC={mr:mr,stream:stream,an:an,chunks:[],levels:[],t0:performance.now(),raf:0,stopping:false,sendAfter:false};
+  REC={mr:mr,stream:stream,recCtx:recCtx,an:an,chunks:[],levels:[],t0:performance.now(),raf:0,stopping:false,sendAfter:false};
   mr.ondataavailable=e=>{if(e.data&&e.data.size)REC&&REC.chunks.push(e.data);};
   mr.onstop=()=>{
     const r=REC;if(!r)return;
     cancelAnimationFrame(r.raf);
     r.stream.getTracks().forEach(t=>t.stop());
+    if(r.recCtx){try{r.recCtx.close();}catch(e){}}
     r.dur=Math.min(MAX_SEC,(performance.now()-r.t0)/1000);
     r.stopped=true;r.stopping=true;
     $('rdot').classList.add('off');
@@ -411,6 +424,7 @@ $('rcancel').onclick=()=>{
   const r=REC;REC=null;cancelAnimationFrame(r.raf);
   try{r.mr.onstop=null;if(r.mr.state!=='inactive')r.mr.stop();}catch(e){}
   r.stream.getTracks().forEach(t=>t.stop());
+  if(r.recCtx){try{r.recCtx.close();}catch(e){}}
   showRec(false);$('msg').textContent='';
 };
 $('list').addEventListener('click',async e=>{
