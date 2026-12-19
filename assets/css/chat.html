@@ -42,7 +42,7 @@ form button{background:#059669;color:#fff;border:0;border-radius:14px;padding:0 
 #rcancel{background:#fee2e2;color:#b91c1c;border:0;border-radius:12px;height:42px;width:42px;min-width:42px;font-size:16px;font-weight:900;padding:0;cursor:pointer}
 #rsend{background:#059669;color:#fff;border:0;border-radius:12px;height:42px;width:42px;min-width:42px;font-size:16px;padding:0;cursor:pointer}
 #rsend[disabled]{background:#94a3b8}
-.v{display:flex;align-items:center;gap:8px;margin-top:3px;min-height:34px}
+.v{display:flex;align-items:center;gap:8px;margin-top:3px;min-height:34px;min-width:208px;flex-wrap:nowrap}
 .vbtn{border:0;border-radius:50%;width:34px;height:34px;background:#059669;color:#fff;font-size:12px;flex:none;display:grid;place-items:center;cursor:pointer;padding:0}
 .vbtn[disabled]{background:#94a3b8;cursor:default}
 .vwave{width:146px;height:32px;flex:none;cursor:pointer;touch-action:manipulation}
@@ -51,7 +51,7 @@ form button{background:#059669;color:#fff;border:0;border-radius:14px;padding:0 
 .vshim i{display:block;width:3px;border-radius:2px;background:#cbd5e1;animation:shim 1s infinite ease-in-out}
 @keyframes shim{50%{opacity:.4}}
 .vnote{font-size:11px;font-weight:700;color:#64748b;white-space:nowrap}
-.vretry{border:0;background:#fef3c7;color:#b45309;border-radius:10px;padding:5px 9px;font-family:inherit;font-weight:800;font-size:11px;cursor:pointer}
+.vretry{border:0;background:#fef3c7;color:#b45309;border-radius:10px;padding:5px 9px;font-family:inherit;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap}
 </style></head>
 <body>
 <header><a href="student-dashboard.html" id="back">رجوع</a><h1 id="title">شات الصف<small id="sub"></small></h1></header>
@@ -120,7 +120,7 @@ function voiceEl(v){
   const setMode=m=>{
     const ready=m==='ready',loading=m==='loading',error=m==='error';
     cv.style.display=ready?'block':'none';
-    shim.style.display=loading?'flex':'none';
+    shim.style.display=(loading||m==='idle')?'flex':'none';
     note.style.display=(ready||m==='idle')?'none':'inline';
     retry.style.display=error?'inline-block':'none';
     btn.style.display=(ready||loading||m==='idle')?'grid':'none';
