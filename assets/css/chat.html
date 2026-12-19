@@ -51,11 +51,12 @@ form button{background:#059669;color:#fff;border:0;border-radius:14px;padding:0 
 .vshim i{display:block;width:3px;border-radius:2px;background:#cbd5e1;animation:shim 1s infinite ease-in-out}
 @keyframes shim{50%{opacity:.4}}
 .vnote{font-size:11px;font-weight:700;color:#64748b;white-space:nowrap}
+.vexp{font-size:15px;opacity:.55}
 .vretry{border:0;background:#fef3c7;color:#b45309;border-radius:10px;padding:5px 9px;font-family:inherit;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap}
 </style></head>
 <body>
 <header><a href="student-dashboard.html" id="back">رجوع</a><h1 id="title">شات الصف<small id="sub"></small></h1></header>
-<div id="tools"><select id="stage"></select><button id="wbtn" type="button">الكلمات الممنوعة</button><span style="font-size:11px;color:#64748b;font-weight:700">أنت أدمن: شايف كل الصفوف</span></div>
+<div id="tools"><select id="stage"></select><button id="wbtn" type="button">الكلمات الممنوعة</button><span style="font-size:11px;color:#64748b;font-weight:700">أنت أدمن: شايف كل الصفوف</span><span id="vstats" style="font-size:11px;color:#0f766e;font-weight:800"></span></div>
 <div id="list"><div class="empty">جاري التحميل...</div></div>
 <div id="msg"></div>
 <form id="f"><input id="txt" maxlength="600" placeholder="اكتب رسالتك لزملائك..." autocomplete="off"><button type="button" id="mic" title="تسجيل رسالة صوتية" aria-label="تسجيل رسالة صوتية">🎤</button><button id="send">إرسال</button><div id="rec"><button type="button" id="rcancel" title="إلغاء التسجيل" aria-label="إلغاء التسجيل">✕</button><span class="rdot" id="rdot"></span><canvas id="rwave" width="600" height="68"></canvas><span id="rtime">0:00</span><button type="button" id="rsend" title="إرسال التسجيل" aria-label="إرسال التسجيل">➤</button></div></form>
@@ -67,7 +68,7 @@ const sb = window.supabase.createClient(SB_URL,'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX
 const STAGES=['الصف الأول الإعدادي','الصف الثاني الإعدادي','الصف الثالث الإعدادي','الصف الأول الثانوي','الصف الثاني الثانوي','الصف الثالث الثانوي'];
 const NORM={prep1:STAGES[0],prep2:STAGES[1],prep3:STAGES[2],sec1:STAGES[3],sec2:STAGES[4],sec3:STAGES[5]};
 const ERR={muted:'تم إيقاف الكتابة لك مؤقتًا من الإدارة.',too_fast:'استنى ثانيتين بين كل رسالة.',blocked_word:'الرسالة فيها ألفاظ غير مناسبة، عدّلها وأرسلها تاني.',too_long:'الرسالة طويلة.',empty:'اكتب رسالة الأول.'};
-const MAX_SEC=60, VOICE_PREFIX='VOICE::', VOICE_BASE=SB_URL+'/storage/v1/object/public/platform_files/';
+const MAX_SEC=30, VOICE_DAYS=14, VOICE_PREFIX='VOICE::', VOICE_BASE=SB_URL+'/storage/v1/object/public/platform_files/';
 let me=null,isAdmin=false,stage='',channel=null,seen={};
 const $=id=>document.getElementById(id);
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
@@ -105,7 +106,15 @@ function drawWave(cv,peaks,prog){
   }
 }
 let CURRENT=null;
-function voiceEl(v){
+function voiceEl(v,createdAt){
+  if(isExpired(createdAt)){
+    const ex=document.createElement('div');ex.className='v';
+    const ic=document.createElement('span');ic.className='vexp';ic.textContent='🎙';
+    const tx=document.createElement('span');tx.className='vnote';tx.textContent='انتهت مدة حفظ التسجيل (14 يوم)';
+    const du=document.createElement('span');du.className='vdur';du.textContent=fmt(v.dur);
+    ex.appendChild(ic);ex.appendChild(tx);ex.appendChild(du);
+    return ex;
+  }
   const wrap=document.createElement('div');wrap.className='v';
   const btn=document.createElement('button');btn.type='button';btn.className='vbtn';btn.textContent='▶';btn.setAttribute('aria-label','تشغيل التسجيل');
   const cv=document.createElement('canvas');cv.className='vwave';cv.width=292;cv.height=64;
@@ -192,11 +201,14 @@ function voiceEl(v){
 function voiceOf(t){
   if(typeof t!=='string'||t.indexOf(VOICE_PREFIX)!==0)return null;
   const parts=t.split('::');
-  if(parts.length!==3)return null;
-  const url=parts[1],dur=parseFloat(parts[2]);
+  if(parts.length<3||parts.length>4)return null;
+  const url=parts[1],dur=parseFloat(parts[2]),bytes=parts.length>3?(parseInt(parts[3],10)||0):0;
   if(!url||url.indexOf(VOICE_BASE)!==0)return null;
   if(!(dur>0&&dur<600))return null;
-  return {url:url,dur:dur};
+  return {url:url,dur:dur,bytes:bytes,path:url.slice(VOICE_BASE.length)};
+}
+function isExpired(createdAt){
+  try{return (Date.now()-new Date(createdAt).getTime())>VOICE_DAYS*864e5;}catch(e){return false;}
 }
 
 /* ===================== التسجيل ===================== */
@@ -243,7 +255,7 @@ async function startRec(){
   }
   if(CURRENT&&CURRENT.pause)CURRENT.pause();
   let stream;
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},sampleRate:{ideal:32000},sampleSize:16,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
   catch(e){$('msg').textContent='محتاج إذن الميكروفون عشان تسجل. اسمح بالوصول للميكروفون من إعدادات المتصفح وحاول تاني.';return;}
   const types=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'];
   let mime='';
@@ -267,7 +279,7 @@ async function startRec(){
     $('rsend').disabled=false;
     recLevelsDraw();
     if(r.sendAfter)doSend();
-    else $('msg').textContent='وصلت للحد الأقصى 60 ثانية. ابعت التسجيل أو الغيه.';
+    else $('msg').textContent='وصلت للحد الأقصى 30 ثانية. ابعت التسجيل أو الغيه.';
   };
   mr.start(250);
   $('rdot').classList.remove('off');
@@ -300,7 +312,7 @@ async function sendVoice(blob,type,dur){
   const up=await sb.storage.from('platform_files').upload(path,blob,{contentType:type,upsert:false});
   if(up.error){$('msg').textContent='تعذر رفع التسجيل، حاول تاني.';return;}
   const url=sb.storage.from('platform_files').getPublicUrl(path).data.publicUrl;
-  const enc=VOICE_PREFIX+url+'::'+Math.max(1,Math.round(dur));
+  const enc=VOICE_PREFIX+url+'::'+Math.max(1,Math.round(dur))+'::'+(blob.size||0);
   const res=await sb.rpc('send_grade_message',{p_text:enc,p_stage:isAdmin?stage:null});
   if(res.error){
     const k=Object.keys(ERR).find(k=>String(res.error.message).indexOf(k)>-1);
@@ -322,7 +334,7 @@ function add(m,scroll){
   head.innerHTML=(m.sender_role==='admin'?'👑 الأستاذ':esc(m.sender_name))+(isAdmin&&m.sender_role!=='admin'?' <button class="x" data-mute="'+m.sender_id+'" title="كتم">🔇</button>':'')+(isAdmin?'<button class="x" data-del="'+m.id+'" title="حذف">🗑</button>':'');
   d.appendChild(head);
   const v=voiceOf(m.message);
-  if(v){d.appendChild(voiceEl(v));}
+  if(v){d.appendChild(voiceEl(v,m.created_at));}
   else{const t=document.createElement('div');t.className='mtxt';t.textContent=m.message;d.appendChild(t);}
   const tt=document.createElement('div');tt.className='t';tt.textContent=tm(m.created_at);d.appendChild(tt);
   $('list').appendChild(d);
@@ -340,6 +352,33 @@ async function load(){
   channel=sb.channel('gm-'+stage).on('postgres_changes',{event:'INSERT',schema:'public',table:'grade_messages',filter:'stage=eq.'+stage},p=>add(p.new,true))
    .on('postgres_changes',{event:'DELETE',schema:'public',table:'grade_messages'},p=>{const e=document.getElementById('m'+p.old.id);if(e)e.remove();}).subscribe();
   localStorage.setItem('chat_seen_'+stage,new Date().toISOString());
+  if(isAdmin)voiceAdmin();
+}
+function fmtSize(b){
+  b=b||0;
+  if(b<1024)return b+' B';
+  if(b<1048576)return (b/1024).toFixed(0)+' KB';
+  if(b<1073741824)return (b/1048576).toFixed(1)+' MB';
+  return (b/1073741824).toFixed(2)+' GB';
+}
+async function voiceAdmin(){
+  try{
+    const r=await sb.from('grade_messages').select('message,created_at').like('message',VOICE_PREFIX+'%').limit(5000);
+    const rows=r.data||[];
+    let bytes=0,live=0,old=0;
+    rows.forEach(m=>{const v=voiceOf(m.message);if(!v)return;if(isExpired(m.created_at))old++;else{live++;bytes+=v.bytes;}});
+    const el=$('vstats');
+    if(el)el.textContent='🎙 '+live+' فويس نشط · '+fmtSize(bytes)+' (المخزّن)';
+    if(old)cleanupVoices(rows);
+  }catch(e){}
+}
+async function cleanupVoices(rows){
+  const paths=[];
+  rows.forEach(m=>{if(isExpired(m.created_at)){const v=voiceOf(m.message);if(v)paths.push(v.path);}});
+  if(!paths.length)return;
+  for(let i=0;i<paths.length;i+=100){
+    try{await sb.storage.from('platform_files').remove(paths.slice(i,i+100));}catch(e){}
+  }
 }
 (async function(){
   const {data:{user}}=await sb.auth.getUser();
