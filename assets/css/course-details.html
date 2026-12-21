@@ -486,37 +486,28 @@
             }
             studentUser = user;
 
-            // جلب بيانات الحساب (البروفايل) لعرض الاسم في العلامة المائية
-            const { data: profile } = await supabaseClient
-                .from('profiles')
-                .select('*')
-                .eq('id', user.id)
-                .maybeSingle();
-            studentProfile = profile;
+            // الاستعلامات المستقلة بتتبعت مع بعض بدل ما كل واحد يستنى اللي قبله
+            const [profileRes, adminRes, subRes, courseRes] = await Promise.all([
+                supabaseClient.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+                supabaseClient.from('admins').select('id').eq('id', user.id).maybeSingle(),
+                supabaseClient.from('course_subscriptions').select('*').eq('student_id', user.id).eq('course_id', courseId).maybeSingle(),
+                supabaseClient.from('courses').select('*').eq('id', courseId).maybeSingle()
+            ]);
+
+            studentProfile = profileRes.data;
 
             // الأدمن: كل الكورسات مفتوحة له من غير اشتراك
-            const { data: adminRowCd } = await supabaseClient.from('admins').select('id').eq('id', user.id).maybeSingle();
-            const isAdminViewer = !!adminRowCd;
-
-            const { data: subscription, error: subError } = isAdminViewer
-                ? { data: { admin: true }, error: null }
-                : await supabaseClient
-                    .from('course_subscriptions')
-                    .select('*')
-                    .eq('student_id', user.id)
-                    .eq('course_id', courseId)
-                    .maybeSingle();
+            const isAdminViewer = !!adminRes.data;
+            const subscription = isAdminViewer ? { admin: true } : subRes.data;
+            const subError = isAdminViewer ? null : subRes.error;
 
             if (subError || !subscription) {
                 showModernAlert('تنبيه أمني', 'عذراً، أنت غير مشترك في هذا الكورس أو بانتظار تفعيل الأدمن لحسابك.', 'error', 'student-dashboard.html');
                 return;
             }
 
-            const { data: course, error: courseError } = await supabaseClient
-                .from('courses')
-                .select('*')
-                .eq('id', courseId)
-                .maybeSingle();
+            const course = courseRes.data;
+            const courseError = courseRes.error;
 
             if (courseError || !course) {
                 showModernAlert('فشل السيرفر', 'فشل في جلب تفاصيل الكورس من خادم البيانات.', 'error');
@@ -528,23 +519,22 @@
             // جلب الأجزاء (المحاضرات)
             // ==========================================
 
-            // 1. جلب الأقسام
-            const { data: sections } = await supabaseClient
-                .from('course_sections')
-                .select('*')
-                .eq('course_id', courseId);
+            const [sectionsRes, lecturesByCourseRes, resultsRes, courseExamsRes, progressRes] = await Promise.all([
+                supabaseClient.from('course_sections').select('*').eq('course_id', courseId),
+                supabaseClient.from('lectures').select('*').eq('course_id', courseId),
+                supabaseClient.from('student_results').select('*').eq('student_id', user.id),
+                supabaseClient.from('exams').select('*').eq('course_id', courseId),
+                supabaseClient.from('student_progress').select('*').eq('student_id', user.id)
+            ]);
 
-            globalSections = sections || [];
+            // 1. جلب الأقسام
+            globalSections = sectionsRes.data || [];
             globalSections.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
             let fetchedLectures = [];
 
             // 2. جلب المحاضرات المرتبطة مباشرة بالكورس
-            const { data: lecturesByCourse } = await supabaseClient
-                .from('lectures')
-                .select('*')
-                .eq('course_id', courseId);
-
+            const lecturesByCourse = lecturesByCourseRes.data;
             if (lecturesByCourse && lecturesByCourse.length > 0) {
                 fetchedLectures = [...lecturesByCourse];
             }
@@ -556,7 +546,7 @@
                     .from('lectures')
                     .select('*')
                     .in('section_id', sectionIds);
-                
+
                 if (lecturesBySection && lecturesBySection.length > 0) {
                     lecturesBySection.forEach(secLec => {
                         if (!fetchedLectures.some(l => l.id === secLec.id)) {
@@ -568,9 +558,9 @@
 
             fetchedLectures.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
-            globalLectures = fetchedLectures.filter(l => 
-                l.is_visible !== false && 
-                l.is_visible !== 'false' && 
+            globalLectures = fetchedLectures.filter(l =>
+                l.is_visible !== false &&
+                l.is_visible !== 'false' &&
                 l.is_visible !== 0
             );
 
@@ -587,19 +577,13 @@
 
             // ==========================================
 
-            const { data: results } = await supabaseClient
-                .from('student_results')
-                .select('*')
-                .eq('student_id', user.id);
-            studentExamResults = results || [];
+            studentExamResults = resultsRes.data || [];
+            studentProgressList = progressRes.data || [];
 
             const lectureIds = globalLectures.map(l => l.id).filter(id => id && id !== 'main-course-video');
             let fetchedExams = [];
 
-            const { data: courseExams } = await supabaseClient
-                .from('exams')
-                .select('*')
-                .eq('course_id', courseId);
+            const courseExams = courseExamsRes.data;
 
             if (courseExams) fetchedExams.push(...courseExams);
 
@@ -619,11 +603,6 @@
             }
             globalExams = fetchedExams;
 
-            const { data: progress } = await supabaseClient
-                .from('student_progress')
-                .select('*')
-                .eq('student_id', user.id);
-            studentProgressList = progress || [];
             await loadWatchMap();
 
             document.getElementById('nav-course-context').textContent = course.title;

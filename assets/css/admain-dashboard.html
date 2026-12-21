@@ -427,17 +427,17 @@ button, input, select, textarea {
 
 <nav class="bg-slate-900 text-white shadow-md sticky top-0 z-50">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="flex justify-between h-20 items-center">
-<div class="flex items-center gap-3 hover:scale-105 transition-transform cursor-pointer">
+<div class="flex justify-between h-20 items-center gap-2 min-w-0">
+<div class="flex items-center gap-3 hover:scale-105 transition-transform cursor-pointer min-w-0">
 <div class="bg-emerald-600 text-white p-2.5 rounded-xl shadow-lg shadow-emerald-600/20 flex items-center justify-center">
 <i class="fa-solid fa-layer-group text-lg"></i>
 </div>
-<div>
-<span class="text-sm sm:text-base font-black block leading-none tracking-wide">لوحة تحكم المنصة</span>
-<span class="text-[10px] sm:text-xs text-emerald-400 font-bold mt-1 block">نظام إدارة المحتوى والمسؤولين والبث V4.0</span>
+<div class="min-w-0">
+<span class="text-sm sm:text-base font-black block leading-none tracking-wide truncate">لوحة تحكم المنصة</span>
+<span class="text-[10px] sm:text-xs text-emerald-400 font-bold mt-1 block truncate">نظام إدارة المحتوى والمسؤولين والبث V4.0</span>
 </div>
 </div>
-<div class="flex items-center gap-3 sm:gap-4">
+<div class="flex items-center gap-2 sm:gap-4 shrink-0">
     <!-- زر تبديل الوضع الليلي/النهاري داخل الشريط العلوي (نفس مكانه في باقي الصفحات) -->
     <button id="theme-toggle-desktop" onclick="toggleTheme()" aria-label="تبديل الوضع الليلي"
         class="theme-toggle-track shadow-md shadow-emerald-950/20 print:hidden shrink-0 hover:scale-105 transition-transform">
