@@ -226,8 +226,7 @@ async function loadNote(){
     } else {
       const p = document.getElementById('payBtn'); p.style.display = '';
       p.onclick = openPay;
-      if (!user) p.textContent = '🔑 سجّل دخولك عشان تطلب الشراء';
-      document.getElementById('barMsg').textContent = user ? 'التنزيل مقفول لحد ما يتم تأكيد الدفع' : 'سجّل دخولك عشان تطلب الشراء';
+      document.getElementById('barMsg').textContent = 'القراءة مفتوحة للكل - التنزيل بعد تأكيد الدفع';
     }
   }
 })();
@@ -244,7 +243,7 @@ function download(){
 }
 
 function openPay(){
-  if (!user) { location.href = 'login.html'; return; }
+  if (!user) { toast('سجّل دخولك الأول عشان تطلب الشراء'); setTimeout(function(){ location.href = 'login.html'; }, 1400); return; }
   document.getElementById('payInfo').innerHTML = 'المذكرة: <b>' + esc(note.title) + '</b><br>المبلغ: <b>' + money(note.price) + ' جنيه</b><br>حوّل المبلغ على رقم المستر وارفع صورة التحويل، والأدمن هيفعّل التنزيل لك.';
   document.getElementById('modal').classList.add('open');
 }
