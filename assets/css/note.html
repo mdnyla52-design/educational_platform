@@ -6,6 +6,7 @@
 <title>مذكرة | منصة العلم والإيمان</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
+<script>(function(){try{var s=localStorage.getItem('theme');if(s==='dark'||(!s&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -36,6 +37,22 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
 #modal input,#modal select{width:100%;padding:10px;border:1px solid #e2e8f0;border-radius:12px;font-family:inherit;font-weight:700;font-size:12px;background:#f8fafc}
 #modal .row{display:flex;gap:8px;margin-top:14px}
 #toast{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;font-weight:900;font-size:12px;padding:10px 18px;border-radius:999px;z-index:30;display:none;box-shadow:0 8px 24px rgba(15,23,42,.35);white-space:nowrap}
+/* الوضع الليلي - نفس تفضيل باقي المنصة (localStorage theme) */
+html.dark body{background:#0b1220;color:#e2e8f0}
+html.dark header{background:#0b1220}
+html.dark .desc{background:#111a2e;border-color:#1e293b;color:#cbd5e1}
+html.dark main{background:#0b1220}
+html.dark #bar{background:#111a2e;border-color:#1e293b}
+html.dark #bar .pr{color:#e2e8f0}
+html.dark #bar .hint{color:#94a3b8}
+html.dark .err{color:#94a3b8}
+html.dark .err div{color:#e2e8f0 !important}
+html.dark .wm span{color:rgba(226,232,240,.13)}
+html.dark #modal .box{background:#111a2e;color:#e2e8f0}
+html.dark #modal h3{color:#f1f5f9}
+html.dark #modal input,html.dark #modal select{background:#0b1220;border-color:#1e293b;color:#e2e8f0}
+html.dark .btn.gray{background:#1e293b;color:#cbd5e1}
+html.dark #toast{background:#1e293b}
 </style></head>
 <body>
 <header>
@@ -82,7 +99,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
 const sb = window.supabase.createClient('https://qevjftfnxcelrlsunagq.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFldmpmdGZueGNlbHJsc3VuYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDI3MTYsImV4cCI6MjEwNTQxODcxNn0.5A6-cdKiYxt4EvCzuGK5DnNi1qHfiKGcGzRhJo0v884');
 const app = document.getElementById('app');
 const wm = document.getElementById('wm');
-let note = null, user = null, profile = null, unlocked = true, hasPurchases = true;
+let note = null, user = null, profile = null, unlocked = true, hasPurchases = true, fileMissing = false;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
 function money(n){return (Number(n)||0).toLocaleString('ar-EG')}
@@ -159,7 +176,7 @@ async function loadNote(){
     app.innerHTML = ''; app.appendChild(f); app.appendChild(wm);
   } else {
     const ok = await fileExists(note.url);
-    if (!ok) { missing(); watermark(); }
+    if (!ok) { fileMissing = true; missing(); watermark(); }
     else {
       const f = document.createElement('iframe'); f.setAttribute('allowfullscreen','');
       if (note.kind === 'html') {
@@ -182,8 +199,8 @@ async function loadNote(){
     }
   }
   watermark();
-  // عدّاد التحميل (لو الدالة موجودة)
-  try { const c = sb.rpc('corner_note_download', { p_page: String(note.id) }); if (c && c.catch) c.catch(function(){}); } catch (e) {}
+  // الملف ناقص: مفيش تحميل ولا شراء - رسالة بس
+  if (fileMissing) { document.getElementById('bar').style.display = 'none'; return; }
 
   // حالة التنزيل
   const price = Number(note.price) || 0;
@@ -209,12 +226,18 @@ async function loadNote(){
     } else {
       const p = document.getElementById('payBtn'); p.style.display = '';
       p.onclick = openPay;
+      if (!user) p.textContent = '🔑 سجّل دخولك عشان تطلب الشراء';
       document.getElementById('barMsg').textContent = user ? 'التنزيل مقفول لحد ما يتم تأكيد الدفع' : 'سجّل دخولك عشان تطلب الشراء';
     }
   }
 })();
 
+// العدّاد بيتزود وقت التحميل الفعلي بس (مش وقت فتح الصفحة)
+function countDownload(){
+  try { const c = sb.rpc('corner_note_download', { p_page: String(note.id) }); if (c && c.catch) c.catch(function(){}); } catch (e) {}
+}
 function download(){
+  countDownload();
   const a = document.createElement('a');
   a.href = note.url; a.download = ''; a.target = '_blank'; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();

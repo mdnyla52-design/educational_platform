@@ -6,6 +6,7 @@
 <title>الركن | منصة العلم والإيمان</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/assets/icons/favicon-64.png">
+<script>(function(){try{var s=localStorage.getItem('theme');if(s==='dark'||(!s&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:#0f172a;color:#0f172a;display:flex;flex-direction:column}
 header{background:#0f172a;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0}
@@ -34,6 +35,19 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
 #toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;font-weight:900;font-size:12px;padding:10px 18px;border-radius:999px;z-index:30;display:none;box-shadow:0 8px 24px rgba(15,23,42,.35);white-space:nowrap}
 .wm{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
 .wm span{position:absolute;font-weight:900;font-size:13px;color:rgba(15,23,42,.16);transform:rotate(-24deg);white-space:nowrap;user-select:none}
+/* الوضع الليلي - نفس تفضيل باقي المنصة */
+html.dark main{background:#0b1220}
+html.dark header{background:#0b1220}
+html.dark .note{background:#3b2f0b;color:#fcd34d}
+html.dark .err{color:#94a3b8}
+html.dark .wm span{color:rgba(226,232,240,.13)}
+html.dark #board{background:#111a2e}
+html.dark #board .bh{background:#0b1220}
+html.dark .brow{background:#111a2e;border-color:#1e293b}
+html.dark .brow .nm{color:#e2e8f0}
+html.dark .brow .rk{background:#1e293b;color:#cbd5e1}
+html.dark .brow.me{background:#2a2410;border-color:#a16207}
+html.dark #toast{background:#1e293b}
 </style></head>
 <body>
 <header>
@@ -182,6 +196,10 @@ window.addEventListener('message', async (ev) => {
   else if (data.kind === 'pdf') { ext.textContent = '⬇️ تحميل الملف'; ext.setAttribute('download', ''); }
   else if (data.kind === 'html' && (data.category || 'challenge') === 'notes') { ext.textContent = '⬇️ تحميل الملف'; ext.setAttribute('download', ''); }
   else ext.textContent = 'فتح في المتصفح ↗';
+  // عدّاد التحميل: بيتزود وقت التحميل الفعلي بس (مش وقت فتح الصفحة)، وللمذكرات المجانية بس
+  if ((data.category || 'challenge') === 'notes' && !(Number(data.price) > 0) && (data.kind === 'pdf' || data.kind === 'html')) {
+    ext.addEventListener('click', function () { setTimeout(countHit, 300); });
+  }
   // صفحات HTML بتتعرض جوه المنصة بشكل كامل، والتخزين بيقدمها كنص خام - مفيش فايدة من زرار الفتح الخارجي ليها
   // صفحات HTML كتحديات بتتعرض جوه المنصة بس (التخزين بيرجعها نص خام). كمذكرة، التحميل بيبقى متاح
   if (data.kind === 'html' && (data.category || 'challenge') !== 'notes') ext.style.display = 'none';
@@ -231,7 +249,6 @@ window.addEventListener('message', async (ev) => {
   app.innerHTML='';
   app.appendChild(f);
   frame = f;
-  countHit();
   stamp();
 })();
 </script>

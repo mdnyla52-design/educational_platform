@@ -391,7 +391,12 @@
             pageId = pr.data && pr.data[0] && pr.data[0].id;
           }
           try {
-            var eid = await createExam(title, examDur(), examQs);
+            var durEl = document.getElementById('cn-duration');
+            var qsEl = document.getElementById('cn-qs');
+            var dur = Number(durEl && durEl.value) || 10;
+            var qs = parseQuestions(qsEl ? qsEl.value : '');
+            if (!qs.length) throw new Error('الصق أسئلة الامتحان الأول (س: للسؤال و أ) ب) للاختيارات)');
+            var eid = await createExam(title, dur, qs);
             var ur = await _supabase.from('corner_pages').update({ url: 'exam.html?exam_id=' + eid + '&corner=' + pageId }).eq('id', pageId);
             if (ur.error) throw ur.error;
           } catch (e2) {
